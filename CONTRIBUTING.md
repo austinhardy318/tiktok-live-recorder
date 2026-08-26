@@ -174,6 +174,8 @@ Enhancement suggestions are tracked as [GitHub issues](https://github.com/Michel
 Documentation lives in:
 - `README.md` — installation and usage overview
 - `docs/GUIDE.md` — detailed guides (cookies, room_id, Telegram)
+- `docs/standards.md` — project standards (Python, tests, secrets, Docker)
+- `AGENTS.md` — map for AI coding agents
 - `CONTRIBUTING.md` — this file
 
 ## Styleguides

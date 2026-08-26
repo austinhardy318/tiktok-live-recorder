@@ -1,0 +1,33 @@
+---
+description: Python code quality and style
+globs: "**/*.py"
+alwaysApply: false
+---
+
+# Python Standards
+
+## Line length
+
+- 88 characters (Ruff). Do not add Black or Flake8.
+
+## Exception handling
+
+- No bare `except:`. Prefer `except (Type1, Type2):`.
+- Log or re-raise. Do not swallow expected live-status errors with `exc_info=True` as if they were crashes.
+- Expected failures use domain classes in `utils/custom_exceptions.py` (`UserLiveError`, `LiveNotFound`, `ArgsParseError`, …), not bare `ValueError`.
+- When changing a raised type, update every upstream `except` in the same change.
+
+## Safety
+
+- JSON only for cookies, Telegram config, and API bodies. No `pickle`.
+- Sanitize `user` before building output paths (`/`, `\`, `..`).
+- Close streamed HTTP responses in `finally` or a context manager.
+- f-strings only when there are placeholders.
+
+## Docker / long-run
+
+- Create `-output` with `Path.mkdir(parents=True, exist_ok=True)` before writing.
+- Handle SIGTERM as well as KeyboardInterrupt so compose stop can finish the file.
+- Followers worker threads must observe the same stop Event; do not use daemon threads.
+- Automatic / followers waits use `_stop.wait(timeout=...)`, not bare `time.sleep`.
+- On KeyboardInterrupt during a recording, set `_stop` and re-raise after flush/convert.

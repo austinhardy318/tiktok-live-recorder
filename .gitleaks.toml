@@ -1,0 +1,15 @@
+# Secret scan for tiktok-live-recorder.
+# Empty cookies/telegram templates are allowlisted; filled session values are not.
+
+title = "tiktok-live-recorder gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Docs, tests, and empty credential templates"
+paths = [
+    '''(?i)^tests/''',
+    '''(?i)^docs/''',
+    '''(?i)^htmlcov/''',
+]

@@ -135,6 +135,14 @@ dmypy.json
 # telegram session file
 *.session
 
+# recorder runtime log (created in cwd)
+tiktok-recorder.log
+
+# local secret overrides (keep the empty templates in src/)
+cookies.local.json
+telegram.local.json
+enums_temp.py
+
 # macOS folder metadata
 .DS_Store
 

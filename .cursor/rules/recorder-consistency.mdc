@@ -1,0 +1,39 @@
+---
+description: Recorder layering, errors, and module seams
+globs: src/**/*.py
+alwaysApply: false
+---
+
+# Recorder Consistency
+
+Prefer these patterns on **new** code; do not churn unrelated files.
+
+## Layering
+
+- `TikTokAPI` owns HTTP and TikTok JSON. `TikTokRecorder` owns modes, files, and convert.
+- `VideoManagement` owns ffmpeg (convert and optional live `-ffmpeg-record`). Do not spawn ffmpeg from the API layer.
+- `HttpClient` owns sessions/headers/proxy. Do not construct ad hoc `requests.get` for TikTok.
+- `core/` must not grow a second copy of room-alive or stream-URL parsing.
+
+## Domain errors
+
+- Expected live/auth/args failures: classes in `utils/custom_exceptions.py`.
+- `main.record_user` should treat `UserLiveError` / `LiveNotFound` as operator messages, not crash traces.
+- When changing a raised type, update every `except` in the same change.
+
+## HTTP and proxy
+
+- Apply proxy to both the API session and the stream session, or document why not.
+- Close streamed responses.
+- Do not drop a user-supplied proxy before download unless that is an explicit, documented choice.
+- Scope session cookies to `.tiktok.com`. Use a cookie-less client for tikrec/Euler.
+- Set a default timeout on API and stream GETs.
+
+## Module splits
+
+Split only on a nameable seam (e.g. "room lookup vs stream download"). No `part1` files, no line-count splits.
+
+## Output
+
+- `Path(output).mkdir(parents=True, exist_ok=True)` before writing.
+- Sanitize username for filenames; keep the result under `-output`.
