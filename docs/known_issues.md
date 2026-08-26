@@ -8,7 +8,7 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
   few seconds. Example: `@elsa8064` with a room ID but no live stream.
 - **Root cause:** Default mode is `manual`, which exits when the room is not
   alive. `restart: unless-stopped` relaunches on any exit, including 0.
-- **Fix:** Use `-mode automatic` (see `docker-compose.example.yml`). Offline is
+- **Fix:** Use `MODE=automatic` (see `docker-compose.yml`). Offline is
   now logged without a traceback. Unexpected errors exit 1.
 - **Status:** Resolved in code; operators still need automatic mode for a
   long-running watch.
@@ -86,6 +86,33 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
 - **Fix:** Opt in with `-ffmpeg-record` (ffmpeg pulls the URL and transcodes
   to 1920×1080). Default dump path is unchanged.
 - **Status:** Optional workaround.
+
+## Paused live treated as offline
+
+- **Symptom:** A creator who paused the room (status `3`) was reported as not live
+  and automatic mode waited a full interval.
+- **Root cause:** Only room status `2` counted as live. TikTok uses `3` for paused
+  and `4` for ended.
+- **Fix:** `is_room_alive` and stream URL lookup treat `2` and `3` as active.
+- **Status:** Resolved.
+
+## Audio-only `ao` URL recorded as video
+
+- **Symptom:** Some recordings were silent video or audio-only files even when
+  the operator asked for video. Origin / 1080p was missing.
+- **Root cause:** The SDK `ao` FLV with `only_audio=1` was used as a video
+  candidate. Stripping that query param yields the origin video URL.
+- **Fix:** Video mode inserts the origin FLV first and never downloads
+  `only_audio=1`. `-audio-only` keeps those URLs and writes `.m4a`.
+- **Status:** Resolved.
+
+## WAF blip waited a full automatic interval
+
+- **Symptom:** A brief TikTok WAF page (`Please wait`) paused automatic /
+  followers mode for several minutes.
+- **Root cause:** `UserLiveError(WAF_BLOCKED)` used the same sleep as “not live”.
+- **Fix:** Those errors wait `TimeOut.WAF_RETRY` (30 seconds) instead.
+- **Status:** Resolved.
 
 ## ffmpeg convert crash when stderr is None
 

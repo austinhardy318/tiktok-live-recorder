@@ -22,7 +22,7 @@ alwaysApply: true
 
 - Domain errors in `utils/custom_exceptions.py`, not message-parsed `ValueError`.
 - One owner per concern (HTTP client, room lookup, download loop, convert).
-- Docker watches: `-mode automatic`. Do not treat offline-in-manual as a crash loop.
+- Docker watches: `MODE=automatic` (or `-mode automatic`). Do not treat offline-in-manual as a crash loop.
 - See `.cursor/rules/recorder-consistency.mdc` and `docs/consistency_backlog.md`.
 
 ## Config and secrets

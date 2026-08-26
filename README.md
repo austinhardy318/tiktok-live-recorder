@@ -118,9 +118,8 @@ docker run --rm \
   -v ./output:/output \
   -v ./cookies.json:/app/cookies.json:ro \
   --user "$(id -u):$(id -g)" \
-  ghcr.io/austinhardy318/tiktok-live-recorder:latest \
-  -output /output \
-  -user <username>
+  -e TIKTOK_USER=<username> \
+  ghcr.io/austinhardy318/tiktok-live-recorder:latest
 ```
 
 Long-running watch (use this with `restart: unless-stopped`):
@@ -131,22 +130,23 @@ docker run \
   -v ./cookies.json:/app/cookies.json:ro \
   --user "$(id -u):$(id -g)" \
   --stop-timeout 120 \
-  ghcr.io/austinhardy318/tiktok-live-recorder:latest \
-  -output /output \
-  -user <username> \
-  -mode automatic \
-  -automatic_interval 5
+  -e TIKTOK_USER=<username> \
+  -e MODE=automatic \
+  -e AUTOMATIC_INTERVAL=5 \
+  ghcr.io/austinhardy318/tiktok-live-recorder:latest
 ```
 
-See [`docker-compose.example.yml`](docker-compose.example.yml). Copy it and set the username. Manual mode exits when the user is offline — a restart policy will loop. Automatic mode waits and retries.
+CLI flags still work and override env vars. The image defaults `OUTPUT` to `/output`.
+
+See [`docker-compose.yml`](docker-compose.yml). Set `TIKTOK_USER` (and any other options) in the `environment:` block. Manual mode exits when the user is offline — a restart policy will loop. Automatic mode waits and retries.
 
 The image runs as uid 1000. Compose sets `user: "${UID:-1000}:${GID:-1000}"` and `stop_grace_period: 2m` so a compose stop can finish the current file.
 
 **Cookies:** mount `./cookies.json` at `/app/cookies.json`, or set `COOKIES_PATH`. The JSON key is `sessionid_ss` (see [GUIDE](docs/GUIDE.md#how-to-set-cookies)).
 
-**Telegram:** set `TELEGRAM_CONFIG_PATH` if `telegram.json` is not at `/app/telegram.json`. `chat_id` is required. Complete Telethon login once on a TTY, then mount the `*.session` file or set `TELEGRAM_SESSION_PATH`. Docker cannot do first-run login.
+**Telegram:** set `TELEGRAM=true` and `TELEGRAM_CONFIG_PATH` if `telegram.json` is not at `/app/telegram.json`. `chat_id` is required. Complete Telethon login once on a TTY, then mount the `*.session` file or set `TELEGRAM_SESSION_PATH`. Docker cannot do first-run login.
 
-**Group lives / resolution changes:** add `-ffmpeg-record` so ffmpeg transcodes to 1920×1080 instead of dumping FLV bytes. Uses more CPU.
+**Group lives / resolution changes:** set `FFMPEG_RECORD=true` so ffmpeg transcodes to 1920×1080 instead of dumping FLV bytes. Uses more CPU.
 
 ## Command-Line Usage
 
@@ -169,7 +169,12 @@ uv run python src/main.py [options]
 | `-bitrate <BITRATE>` | Output video bitrate (e.g. `1M`, `1000k`). Used by convert and `-ffmpeg-record`. |
 | `-ffmpeg-path <PATH>` | Custom ffmpeg binary. Default: `ffmpeg`. |
 | `-ffmpeg-record` | Record through ffmpeg (transcode to 1080p) instead of dumping FLV bytes. |
-| `-telegram` | Upload when done. Requires `telegram.json` with `api_id`, `api_hash`, and `chat_id`. |
+| `-audio-only` | Record audio only (`.m4a` via ffmpeg). Prefers TikTok `only_audio` stream URLs. |
+| `-skip-convert` | Keep the raw FLV dump and skip remux to MP4. |
+| `-keep-flv` | After a successful remux, keep the `_flv.mp4` dump as well as the `.mp4`. |
+| `-tikrec-url <URL>` | Room-id signing service base URL. Default: `https://tikrec.com` or `TIKREC_URL`. |
+| `-chat-log` | Write live comments to a `.txt` file next to the recording. Needs `uv sync --extra chat`. |
+| `-telegram` | Notify on start/end and upload when done. Requires `telegram.json` with `api_id`, `api_hash`, and `chat_id`. |
 | `-no-update-check` | Skip the startup version check (Docker entrypoint already passes this). |
 
 ### Recording Modes
@@ -180,11 +185,30 @@ uv run python src/main.py [options]
 
 ### Environment
 
-| Variable | Purpose |
-|----------|---------|
-| `COOKIES_PATH` | Path to `cookies.json` (key `sessionid_ss`). |
-| `TELEGRAM_CONFIG_PATH` | Path to `telegram.json`. |
-| `TELEGRAM_SESSION_PATH` | Telethon session file or directory. |
+CLI flags override these. Booleans accept `1`, `true`, `yes`, or `on`.
+
+| Variable | CLI equivalent | Purpose |
+|----------|----------------|---------|
+| `TIKTOK_USER` | `-user` | Username(s) to record. |
+| `TIKTOK_URL` | `-url` | TikTok live URL. |
+| `TIKTOK_ROOM_ID` | `-room_id` | Room ID. |
+| `MODE` | `-mode` | `manual` (default), `automatic`, or `followers`. |
+| `AUTOMATIC_INTERVAL` | `-automatic_interval` | Poll interval in minutes. Default: 5. |
+| `OUTPUT` | `-output` | Recording directory. Image default: `/output`. |
+| `DURATION` | `-duration` | Stop after this many seconds. |
+| `PROXY` | `-proxy` | HTTP proxy for API and stream clients. |
+| `BITRATE` | `-bitrate` | Output video bitrate. |
+| `FFMPEG_PATH` | `-ffmpeg-path` | Custom ffmpeg binary. |
+| `FFMPEG_RECORD` | `-ffmpeg-record` | Transcode through ffmpeg to 1080p. |
+| `AUDIO_ONLY` | `-audio-only` | Record audio only. |
+| `SKIP_CONVERT` | `-skip-convert` | Skip FLV-to-MP4 remux. |
+| `KEEP_FLV` | `-keep-flv` | Keep the FLV dump after remux. |
+| `TIKREC_URL` | `-tikrec-url` | Room-id signing service base URL. |
+| `CHAT_LOG` | `-chat-log` | Write live comments to a `.txt` file. |
+| `TELEGRAM` | `-telegram` | Start/end notify and upload. |
+| `COOKIES_PATH` | — | Path to `cookies.json` (key `sessionid_ss`). |
+| `TELEGRAM_CONFIG_PATH` | — | Path to `telegram.json`. |
+| `TELEGRAM_SESSION_PATH` | — | Telethon session file or directory. |
 
 Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 
@@ -194,6 +218,8 @@ Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 - [Group live / changing resolution](docs/GUIDE.md#group-live--changing-resolution)
 - [How to get room_id](docs/GUIDE.md#how-to-get-room_id)
 - [How to enable Telegram upload](docs/GUIDE.md#how-to-enable-upload-to-telegram)
+- [Custom tikrec signing URL](docs/GUIDE.md#custom-tikrec-signing-url)
+- [Chat log](docs/GUIDE.md#chat-log)
 - [Known issues](docs/known_issues.md)
 
 ## Contributing

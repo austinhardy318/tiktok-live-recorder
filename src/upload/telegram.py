@@ -88,10 +88,10 @@ class Telegram:
                     entity=self.chat_id,
                     file=file_path,
                     caption=(
-                        "🎥 <b>Video recorded via "
-                        '<a href="https://github.com/Michele0303/'
+                        "Video recorded via "
+                        '<a href="https://github.com/austinhardy318/'
                         'tiktok-live-recorder">'
-                        "TikTok Live Recorder</a></b>"
+                        "TikTok Live Recorder</a>"
                     ),
                     parse_mode="html",
                     force_document=True,
@@ -107,3 +107,20 @@ class Telegram:
 
         with _UPLOAD_LOCK:
             asyncio.run(_upload())
+
+    def notify(self, text: str) -> None:
+        """Send a plain-text status message. Failures are logged, not raised."""
+
+        async def _notify():
+            try:
+                await self.client.connect()
+                if not await self.client.is_user_authorized():
+                    raise RuntimeError("Telegram session is not authorized.")
+                await self.client.send_message(entity=self.chat_id, message=text)
+            except Exception as exc:
+                logger.warning(f"Telegram notify failed: {type(exc).__name__}")
+            finally:
+                await self.client.disconnect()
+
+        with _UPLOAD_LOCK:
+            asyncio.run(_notify())

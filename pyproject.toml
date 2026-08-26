@@ -24,6 +24,9 @@ dev = [
     "bump-my-version>=0.32.0",
     "pytest",
 ]
+chat = [
+    "TikTokLive>=6.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/Michele0303/tiktok-live-recorder"

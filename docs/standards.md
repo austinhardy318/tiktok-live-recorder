@@ -9,9 +9,10 @@ Python CLI and Docker recorder — not a Flask/React app.
 |------|------|
 | `src/core/tiktok_api.py` | TikTok HTTP, room IDs, live checks, stream URLs |
 | `src/core/tiktok_recorder.py` | Modes, download loop, convert |
+| `src/core/chat_logger.py` | Optional live-comment file (`-chat-log`) |
 | `src/http_utils/http_client.py` | Sessions, headers, proxy |
 | `src/utils/` | CLI, `RecorderConfig`, logging, domain errors, FFmpeg |
-| `src/upload/telegram.py` | Optional upload after convert |
+| `src/upload/telegram.py` | Optional start/end notify and upload after convert |
 | `src/main.py` | Process entry, cookies load, multiprocessing |
 
 Split modules only on a nameable domain seam. Line count is a signal, never a
@@ -36,16 +37,17 @@ bare `ValueError` for "user is not live" and then parse the message upstream.
 
 ## Config and secrets
 
-- Operator input is CLI flags → `RecorderConfig`.
+- Operator input is CLI flags or matching env vars (`TIKTOK_USER`, `MODE`, …)
+  → `RecorderConfig`. CLI wins. Do not load `.env` in Python.
 - `src/cookies.json` uses `sessionid_ss`. `src/telegram.json` holds Telegram API
   credentials. Empty templates may be committed; filled values must not.
 - Docker: mount those files. Do not bake session cookies into the image.
 
 ## Docker
 
-Long-running watches need `-mode automatic`. Manual mode exits when the user is
-offline. Combined with `restart: unless-stopped`, that is a restart loop — even
-if the process exits 0.
+Long-running watches need `MODE=automatic` (or `-mode automatic`). Manual mode
+exits when the user is offline. Combined with `restart: unless-stopped`, that
+is a restart loop — even if the process exits 0.
 
 Handle SIGTERM so `docker compose stop` can finish the current file.
 

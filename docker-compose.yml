@@ -1,0 +1,44 @@
+# MODE=automatic is required for a long-running watch.
+# MODE=manual + restart: unless-stopped loops when the user is offline.
+
+services:
+  tiktok-live-recorder:
+    image: ghcr.io/austinhardy318/tiktok-live-recorder:latest
+    # build: .   # use this checkout instead of GHCR
+    container_name: tiktok-live-recorder
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"   # so ./output is writable
+    stop_grace_period: 2m               # finish remux on compose stop
+    environment:
+      # Target — set only one of these
+      TIKTOK_USER: USERNAME             # username, or comma-separated list
+      # TIKTOK_URL:                     # live URL instead
+      # TIKTOK_ROOM_ID:                 # room id instead
+
+      # Run
+      MODE: automatic                   # manual | automatic | followers
+      AUTOMATIC_INTERVAL: "5"           # minutes between live checks
+      OUTPUT: /output                   # must match the recordings volume
+      # DURATION: "3600"                # seconds per recording; omit = unlimited
+
+      # Network / encode
+      # PROXY: http://127.0.0.1:8080
+      # BITRATE: 2M                     # e.g. 1000k, 2M
+      # FFMPEG_PATH: ffmpeg
+      # FFMPEG_RECORD: "true"           # transcode to 1080p (group lives)
+      # AUDIO_ONLY: "true"              # write .m4a
+      # SKIP_CONVERT: "true"            # keep raw FLV, no remux
+      # KEEP_FLV: "true"                # remux and keep the FLV dump
+      # TIKREC_URL: http://127.0.0.1:3000
+
+      # Extras
+      # CHAT_LOG: "true"                # comments .txt next to the video
+      # TELEGRAM: "true"                # start/end notify + upload
+      # COOKIES_PATH: /app/cookies.json
+      # TELEGRAM_CONFIG_PATH: /app/telegram.json
+      # TELEGRAM_SESSION_PATH: /app/tiktok_live_recorder_session
+    volumes:
+      - ./output:/output
+      - ./cookies.json:/app/cookies.json:ro   # key: sessionid_ss
+      # - ./telegram.json:/app/telegram.json:ro
+      # - ./tiktok_live_recorder_session.session:/app/tiktok_live_recorder_session.session

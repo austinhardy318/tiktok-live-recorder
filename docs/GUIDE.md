@@ -17,6 +17,8 @@
 
 The JSON key is `sessionid_ss`. In Docker, mount the file at `/app/cookies.json` (e.g. `-v ./cookies.json:/app/cookies.json:ro`), or set `COOKIES_PATH` to a custom path. Telegram config supports `TELEGRAM_CONFIG_PATH` the same way. Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 
+Compose sets operator options in `docker-compose.yml` (`TIKTOK_USER`, `MODE`, `FFMPEG_RECORD`, …). CLI flags override those env vars. The app does not load `.env` itself.
+
 ### Group live / changing resolution
 
 The default recorder writes FLV bytes and remuxes with `-c copy`. When a streamer joins a group live or their uplink drops, TikTok often changes resolution mid-file and that remux looks broken.
@@ -26,6 +28,30 @@ Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 
 ```bash
 -user USERNAME -mode automatic -output /output -ffmpeg-record
 ```
+
+In Docker, set `FFMPEG_RECORD=true` instead.
+
+### Audio only and convert options
+
+- `-audio-only` records through ffmpeg with no video (`-vn`) and writes `.m4a`. The API prefers TikTok `only_audio=1` URLs instead of treating the `ao` origin FLV as video.
+- `-skip-convert` leaves the byte-dump `_flv.mp4` as-is (no remux).
+- `-keep-flv` remuxes to `.mp4` but does not delete the dump.
+
+`-audio-only` already skips remux. `-skip-convert` and `-keep-flv` apply to the default byte-dump path.
+
+### Custom tikrec signing URL
+
+Room IDs are signed through `https://tikrec.com` by default. If you run a local drop-in signer, point at it with `-tikrec-url http://127.0.0.1:3000` or `TIKREC_URL`. The value must be `http` or `https`. Trailing slashes are stripped. TikTok session cookies are not sent to this host.
+
+### Chat log
+
+`-chat-log` writes comments to `TK_<user>_<stamp>.txt` beside the recording (same timestamp). Off by default. Install the optional extra first:
+
+```bash
+uv sync --extra chat
+```
+
+Chat logging failures are logged and do not stop the recording after the session has started. A missing TikTokLive install fails before recording begins.
 
 <br />
 
@@ -53,6 +79,8 @@ Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 
    ![image](https://github.com/user-attachments/assets/3e61e39d-81d9-4c93-ae26-c6bccf6a509c)
 
 5) You should now have the parameter values needed to configure the telegram.json file (`api_id`, `api_hash`, and `chat_id`). `chat_id` is required — use a numeric chat ID or `"me"` for Saved Messages.
+
+With `-telegram`, the recorder also sends a start message (`@user is live`) and a finish message before uploading the file. Notify failures are logged and do not stop the recording.
 
 Docker cannot complete Telethon's first-run login (it needs a TTY). Authenticate once on a machine with a terminal, then mount the `*.session` file into the container or set `TELEGRAM_SESSION_PATH` to a writable volume. Do not share one session file across concurrent recorder processes.
 

@@ -8,7 +8,7 @@ alwaysApply: true
 - Operator docs: `README.md` (install/CLI) and `docs/GUIDE.md` (cookies, room_id, Telegram).
 - Project standards for humans: `docs/standards.md`. Agent map: `AGENTS.md`.
 - Bug fixes add or update `docs/known_issues.md` (symptom, root cause, fix).
-- New CLI flags or Docker behavior: update README and the compose example if one exists.
+- New CLI flags or Docker behavior: update README and `docker-compose.yml`.
 - Cookie docs must use `sessionid_ss` (the key in `cookies.json`), not `session_ss`.
 - New repeatable patterns go into `.cursor/rules/*.mdc` in the same change.
 - After a consistency audit: mark items in `docs/consistency_backlog.md`; close by pattern chunk.

@@ -60,6 +60,35 @@ def test_convert_handles_none_stderr(tmp_path, monkeypatch):
     assert src.exists()
 
 
+def test_convert_keep_flv_leaves_source(tmp_path, monkeypatch):
+    src = tmp_path / "clip_flv.mp4"
+    src.write_bytes(b"data")
+
+    class Runner:
+        def output(self, *args, **kwargs):
+            Path(args[0]).write_bytes(b"mp4")
+            return self
+
+        def overwrite_output(self):
+            return self
+
+        def run(self, **kwargs):
+            return None
+
+    monkeypatch.setattr(
+        "utils.video_management.ffmpeg.input", lambda *args, **kwargs: Runner()
+    )
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.wait_for_file_release",
+        lambda *args, **kwargs: True,
+    )
+
+    out = VideoManagement.convert_flv_to_mp4(str(src), keep_flv=True)
+    assert out == str(tmp_path / "clip.mp4")
+    assert src.exists()
+    assert Path(out).exists()
+
+
 def test_build_ffmpeg_record_command_transcodes_to_1080p():
     cmd = build_ffmpeg_record_command(
         "https://cdn/live.flv",
@@ -83,6 +112,19 @@ def test_build_ffmpeg_record_command_transcodes_to_1080p():
 def test_build_ffmpeg_record_command_uses_crf_without_bitrate():
     cmd = build_ffmpeg_record_command("https://cdn/live.flv", "out.mp4")
     assert cmd[cmd.index("-crf") + 1] == "23"
+
+
+def test_build_ffmpeg_record_command_audio_only():
+    cmd = build_ffmpeg_record_command(
+        "https://cdn/audio.flv?only_audio=1",
+        "out.m4a",
+        audio_only=True,
+    )
+    assert "-vn" in cmd
+    assert "aac" in cmd
+    assert "libx264" not in cmd
+    assert FFMPEG_SCALE_FILTER not in cmd
+    assert cmd[-1] == "out.m4a"
 
 
 def test_stop_ffmpeg_process_sends_q():

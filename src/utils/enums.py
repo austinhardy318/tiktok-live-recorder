@@ -26,6 +26,8 @@ class TimeOut(IntEnum):
     NETWORK_RETRY = 2
     FFMPEG_STOP = 20
     FFMPEG_POLL = 2
+    WAF_RETRY = 30
+    CHAT_STOP = 10
 
 
 class StatusCode(IntEnum):
@@ -40,6 +42,7 @@ class TikTokApiId(IntEnum):
     AID = 1988
     WAF_RESTRICTED = 4003110
     LIVE_ROOM_STATUS = 2
+    LIVE_ROOM_PAUSED = 3
 
 
 class TikTokApiQuery(Enum):
@@ -47,6 +50,13 @@ class TikTokApiQuery(Enum):
         return str(self.value)
 
     REGION = "CH"
+
+
+class ServiceUrl(Enum):
+    def __str__(self):
+        return str(self.value)
+
+    TIKREC = "https://tikrec.com"
 
 
 class Mode(IntEnum):
@@ -147,6 +157,9 @@ class Info(Enum):
         "Validated live rooms with stream info to avoid fake recordings.",
         "Added restricted LIVE fallback for TikTok 4003110 responses.",
         "Added -ffmpeg-path for custom FFmpeg binaries.",
+        "Treat paused rooms as live; prefer origin FLV over only_audio.",
+        "Added -audio-only, -skip-convert, -keep-flv, and Telegram start/end notify.",
+        "Added -tikrec-url and optional -chat-log.",
     ]
 
     VERSION = "7.7.1"

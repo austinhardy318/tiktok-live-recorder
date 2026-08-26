@@ -1,9 +1,17 @@
 import html
 import json
+import os
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from http_utils.http_client import HttpClient
-from utils.enums import StatusCode, TikTokApiId, TikTokApiQuery, TikTokError
+from utils.enums import (
+    ServiceUrl,
+    StatusCode,
+    TikTokApiId,
+    TikTokApiQuery,
+    TikTokError,
+)
 from utils.logger_manager import logger
 from utils.custom_exceptions import (
     UserLiveError,
@@ -14,16 +22,30 @@ from utils.custom_exceptions import (
 
 
 class TikTokAPI:
-    def __init__(self, proxy, cookies):
+    def __init__(self, proxy, cookies, tikrec_url: str | None = None):
         self.BASE_URL = "https://www.tiktok.com"
         self.WEBCAST_URL = "https://webcast.tiktok.com"
         self.EULER_API = "https://tiktok.eulerstream.com"
-        self.TIKREC_API = "https://tikrec.com"
+        self.TIKREC_API = self._normalize_tikrec_url(
+            tikrec_url or os.environ.get("TIKREC_URL")
+        )
 
         client = HttpClient(proxy, cookies)
         self.http_client = client.req
         self.http_client_public = client.req_public
         self._http_client_stream = client.req_stream
+
+    @staticmethod
+    def _normalize_tikrec_url(url: str | None) -> str:
+        """Return a slash-stripped http(s) tikrec base URL."""
+        raw = (url or "").strip() or str(ServiceUrl.TIKREC)
+        parts = urlsplit(raw)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise TikTokRecorderError(
+                "Invalid tikrec URL. Use an http(s) base such as https://tikrec.com."
+            )
+        path = parts.path.rstrip("/")
+        return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
     @staticmethod
     def _response_json(response, context: str = "TikTok"):
@@ -48,6 +70,34 @@ class TikTokAPI:
     def _is_rtmp_url(url: str) -> bool:
         lower = url.lower()
         return lower.startswith("rtmp://") or lower.startswith("rtmps://")
+
+    @staticmethod
+    def _is_active_room_status(room_status) -> bool:
+        """Live (2) and paused (3) are still a recording target."""
+        if room_status is None:
+            return True
+        status = str(room_status)
+        return status in (
+            str(TikTokApiId.LIVE_ROOM_STATUS),
+            str(TikTokApiId.LIVE_ROOM_PAUSED),
+        )
+
+    @staticmethod
+    def _is_audio_only_url(url: str) -> bool:
+        query = dict(parse_qsl(urlsplit(url).query, keep_blank_values=True))
+        return query.get("only_audio") == "1"
+
+    @staticmethod
+    def _origin_flv_from_audio_only(url: str) -> str | None:
+        """Drop only_audio=1 so the ao FLV can be origin / 1080p video."""
+        parts = urlsplit(url)
+        query = dict(parse_qsl(parts.query, keep_blank_values=True))
+        if query.get("only_audio") != "1":
+            return None
+        query.pop("only_audio", None)
+        return urlunsplit(
+            (parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment)
+        )
 
     def _room_info_url(self, room_id: str) -> str:
         return (
@@ -106,9 +156,7 @@ class TikTokAPI:
 
         room_data = room_info.get("data") or {}
         room_status = room_data.get("status")
-        if room_status is not None and str(room_status) != str(
-            TikTokApiId.LIVE_ROOM_STATUS
-        ):
+        if not self._is_active_room_status(room_status):
             return False
 
         stream_url = room_data.get("stream_url") or {}
@@ -375,14 +423,32 @@ class TikTokAPI:
             logger.warning(f"Failed to extract stream URL from page: {e}")
             return None
 
-    def _add_live_url_candidate(self, candidates: list[str], url: str | None) -> None:
+    def _add_live_url_candidate(
+        self,
+        candidates: list[str],
+        url: str | None,
+        *,
+        audio_only: bool = False,
+    ) -> None:
         if not url or url in candidates:
             return
         if self._is_hls_url(url) or self._is_rtmp_url(url):
             return
+        if self._is_audio_only_url(url):
+            if audio_only:
+                candidates.append(url)
+            else:
+                origin = self._origin_flv_from_audio_only(url)
+                if origin and origin not in candidates:
+                    candidates.insert(0, origin)
+            return
+        if audio_only:
+            return
         candidates.append(url)
 
-    def get_live_urls(self, room_id: str, user: str = None) -> list[str]:
+    def get_live_urls(
+        self, room_id: str, user: str = None, audio_only: bool = False
+    ) -> list[str]:
         """
         Return candidate FLV CDN URLs for the streaming.
         If the API returns a WAF restriction status and a username is provided,
@@ -408,9 +474,7 @@ class TikTokAPI:
 
         room_data = data.get("data") or {}
         room_status = room_data.get("status")
-        if room_status is not None and str(room_status) != str(
-            TikTokApiId.LIVE_ROOM_STATUS
-        ):
+        if not self._is_active_room_status(room_status):
             raise UserLiveError(TikTokError.USER_NOT_CURRENTLY_LIVE)
 
         stream_url = room_data.get("stream_url", {})
@@ -434,7 +498,9 @@ class TikTokAPI:
             logger.warning("No SDK stream data found. Falling back to legacy URLs.")
             flv_pull_url = stream_url.get("flv_pull_url", {})
             for key in ("FULL_HD1", "HD1", "SD2", "SD1"):
-                self._add_live_url_candidate(candidates, flv_pull_url.get(key))
+                self._add_live_url_candidate(
+                    candidates, flv_pull_url.get(key), audio_only=audio_only
+                )
             return candidates
 
         qualities = (
@@ -465,24 +531,32 @@ class TikTokAPI:
         for sdk_key in ordered_sdk_keys:
             entry = sdk_data[sdk_key]
             stream_main = entry.get("main", {})
-            self._add_live_url_candidate(candidates, stream_main.get("flv"))
+            self._add_live_url_candidate(
+                candidates, stream_main.get("flv"), audio_only=audio_only
+            )
 
         flv_pull_url = stream_url.get("flv_pull_url", {})
         for key in ("FULL_HD1", "HD1", "SD2", "SD1"):
-            self._add_live_url_candidate(candidates, flv_pull_url.get(key))
+            self._add_live_url_candidate(
+                candidates, flv_pull_url.get(key), audio_only=audio_only
+            )
 
         return candidates
 
-    def get_live_url(self, room_id: str, user: str = None) -> str | None:
+    def get_live_url(
+        self, room_id: str, user: str = None, audio_only: bool = False
+    ) -> str | None:
         """Return the first candidate CDN URL for the streaming."""
-        live_urls = self.get_live_urls(room_id, user=user)
+        live_urls = self.get_live_urls(room_id, user=user, audio_only=audio_only)
         if live_urls:
             return live_urls[0]
         return None
 
-    def get_live_url_candidates(self, room_id: str, user: str = None) -> list[str]:
+    def get_live_url_candidates(
+        self, room_id: str, user: str = None, audio_only: bool = False
+    ) -> list[str]:
         """Return candidate CDN URLs for the streaming."""
-        return self.get_live_urls(room_id, user=user)
+        return self.get_live_urls(room_id, user=user, audio_only=audio_only)
 
     def download_live_stream(self, live_url: str):
         """Generator that returns the live stream for a given room_id."""
