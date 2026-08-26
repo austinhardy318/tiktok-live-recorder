@@ -239,6 +239,26 @@ def test_ffmpeg_record_flag(monkeypatch):
     assert mode == Mode.MANUAL
 
 
+def test_audio_and_convert_flags(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "tiktok-live-recorder",
+            "-user",
+            "test",
+            "-audio-only",
+            "-skip-convert",
+            "-keep-flv",
+        ],
+    )
+    args, mode = validate_and_parse_args()
+    assert args.audio_only is True
+    assert args.skip_convert is True
+    assert args.keep_flv is True
+    assert mode == Mode.MANUAL
+
+
 def test_automatic_interval_less_than_one(monkeypatch):
     monkeypatch.setattr(
         sys,

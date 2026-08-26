@@ -169,7 +169,10 @@ uv run python src/main.py [options]
 | `-bitrate <BITRATE>` | Output video bitrate (e.g. `1M`, `1000k`). Used by convert and `-ffmpeg-record`. |
 | `-ffmpeg-path <PATH>` | Custom ffmpeg binary. Default: `ffmpeg`. |
 | `-ffmpeg-record` | Record through ffmpeg (transcode to 1080p) instead of dumping FLV bytes. |
-| `-telegram` | Upload when done. Requires `telegram.json` with `api_id`, `api_hash`, and `chat_id`. |
+| `-audio-only` | Record audio only (`.m4a` via ffmpeg). Prefers TikTok `only_audio` stream URLs. |
+| `-skip-convert` | Keep the raw FLV dump and skip remux to MP4. |
+| `-keep-flv` | After a successful remux, keep the `_flv.mp4` dump as well as the `.mp4`. |
+| `-telegram` | Notify on start/end and upload when done. Requires `telegram.json` with `api_id`, `api_hash`, and `chat_id`. |
 | `-no-update-check` | Skip the startup version check (Docker entrypoint already passes this). |
 
 ### Recording Modes

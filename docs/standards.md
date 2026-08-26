@@ -11,7 +11,7 @@ Python CLI and Docker recorder — not a Flask/React app.
 | `src/core/tiktok_recorder.py` | Modes, download loop, convert |
 | `src/http_utils/http_client.py` | Sessions, headers, proxy |
 | `src/utils/` | CLI, `RecorderConfig`, logging, domain errors, FFmpeg |
-| `src/upload/telegram.py` | Optional upload after convert |
+| `src/upload/telegram.py` | Optional start/end notify and upload after convert |
 | `src/main.py` | Process entry, cookies load, multiprocessing |
 
 Split modules only on a nameable domain seam. Line count is a signal, never a

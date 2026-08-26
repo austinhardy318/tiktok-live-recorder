@@ -117,6 +117,27 @@ def parse_args():
     )
 
     parser.add_argument(
+        "-audio-only",
+        dest="audio_only",
+        action="store_true",
+        help="Record audio only (writes .m4a via ffmpeg).",
+    )
+
+    parser.add_argument(
+        "-skip-convert",
+        dest="skip_convert",
+        action="store_true",
+        help="Skip FLV-to-MP4 conversion after a byte-dump recording.",
+    )
+
+    parser.add_argument(
+        "-keep-flv",
+        dest="keep_flv",
+        action="store_true",
+        help="Keep the raw FLV dump after a successful convert.",
+    )
+
+    parser.add_argument(
         "-no-update-check",
         dest="update_check",
         action="store_false",

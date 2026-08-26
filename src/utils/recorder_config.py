@@ -18,3 +18,6 @@ class RecorderConfig:
     bitrate: str | None = None
     ffmpeg_path: str | None = None
     ffmpeg_record: bool = False
+    audio_only: bool = False
+    skip_convert: bool = False
+    keep_flv: bool = False

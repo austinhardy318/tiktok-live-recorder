@@ -51,6 +51,9 @@ def _build_config(args, mode, cookies, user=None):
         bitrate=args.bitrate,
         ffmpeg_path=args.ffmpeg_path,
         ffmpeg_record=args.ffmpeg_record,
+        audio_only=args.audio_only,
+        skip_convert=args.skip_convert,
+        keep_flv=args.keep_flv,
     )
 
 

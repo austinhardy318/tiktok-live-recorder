@@ -33,7 +33,18 @@ Prefer these patterns on **new** code; do not churn unrelated files.
 
 Split only on a nameable seam (e.g. "room lookup vs stream download"). No `part1` files, no line-count splits.
 
+## Live status and stream URLs
+
+- Room status `2` (live) and `3` (paused) are recording targets. Status `4` is ended.
+- Do not use `only_audio=1` URLs as video candidates. Strip that query param to
+  get the origin FLV, or keep it only when `-audio-only` is set.
+- Do not log CDN / stream URLs.
+- `UserLiveError` that contains `TikTokError.WAF_BLOCKED` waits `TimeOut.WAF_RETRY`,
+  not a full automatic interval.
+
 ## Output
 
 - `Path(output).mkdir(parents=True, exist_ok=True)` before writing.
 - Sanitize username for filenames; keep the result under `-output`.
+- `-audio-only` writes `.m4a` through ffmpeg. `-skip-convert` / `-keep-flv` apply
+  to the byte-dump remux path only.

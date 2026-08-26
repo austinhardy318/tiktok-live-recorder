@@ -40,7 +40,7 @@ Project: **tiktok-live-recorder** — CLI/Docker tool that records TikTok live s
 
 ## Configuration
 
-- User input: CLI (`-user`, `-url`, `-room_id`, `-mode`, `-output`, `-proxy`, `-ffmpeg-record`, …).
+- User input: CLI (`-user`, `-url`, `-room_id`, `-mode`, `-output`, `-proxy`, `-ffmpeg-record`, `-audio-only`, `-skip-convert`, `-keep-flv`, …).
 - Session cookies: `src/cookies.json` (key `sessionid_ss`). Mount a volume in Docker.
 - Telegram: `src/telegram.json` (`api_id`, `api_hash`, `chat_id`). Only used when `-telegram` is set.
 - Do not add a Flask-style Settings UI or load `.env` in recorder code.

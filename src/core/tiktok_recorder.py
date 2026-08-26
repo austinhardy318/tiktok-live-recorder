@@ -47,9 +47,27 @@ class TikTokRecorder:
         self.bitrate = config.bitrate
         self.ffmpeg_path = config.ffmpeg_path
         self.ffmpeg_record = config.ffmpeg_record
+        self.audio_only = config.audio_only
+        self.skip_convert = config.skip_convert
+        self.keep_flv = config.keep_flv
         self.proxy = config.proxy
         self.use_telegram = config.use_telegram
         self._stop = Event()
+
+    @staticmethod
+    def _is_waf_error(exc: BaseException) -> bool:
+        text = str(exc)
+        return str(TikTokError.WAF_BLOCKED) in text
+
+    def _notify(self, text: str) -> None:
+        if not self.use_telegram:
+            return
+        try:
+            from upload.telegram import Telegram
+
+            Telegram().notify(text)
+        except Exception:
+            logger.warning("Telegram notify failed.")
 
     def _wait_or_stop(self, seconds: float) -> bool:
         """Sleep unless stop is set. Returns True when the recorder should exit."""
@@ -139,6 +157,13 @@ class TikTokRecorder:
                     return
 
             except (UserLiveError, LiveNotFound) as ex:
+                if self._is_waf_error(ex):
+                    logger.warning(
+                        "TikTok WAF blip while checking live status. Retrying shortly."
+                    )
+                    if self._wait_or_stop(TimeOut.WAF_RETRY):
+                        return
+                    continue
                 logger.info(ex)
                 logger.info(
                     f"Waiting {self.automatic_interval} minutes before recheck\n"
@@ -218,6 +243,18 @@ class TikTokRecorder:
                         if self._wait_or_stop(2.5):
                             return
 
+                    except (UserLiveError, LiveNotFound) as e:
+                        if self._is_waf_error(e):
+                            logger.warning(
+                                "TikTok WAF blip while checking a follower. "
+                                "Retrying shortly."
+                            )
+                            if self._wait_or_stop(TimeOut.WAF_RETRY):
+                                return
+                        else:
+                            logger.info(f"@{follower}: {e}")
+                        continue
+
                     except TikTokRecorderError as e:
                         logger.error(f"Error while processing @{follower}: {e}")
                         continue
@@ -236,6 +273,13 @@ class TikTokRecorder:
                     return
 
             except (UserLiveError, LiveNotFound) as ex:
+                if self._is_waf_error(ex):
+                    logger.warning(
+                        "TikTok WAF blip while listing followers. Retrying shortly."
+                    )
+                    if self._wait_or_stop(TimeOut.WAF_RETRY):
+                        return
+                    continue
                 logger.info(ex)
                 logger.info(
                     f"Waiting {self.automatic_interval} minutes before recheck\n"
@@ -253,10 +297,18 @@ class TikTokRecorder:
                 if self._wait_or_stop(TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE):
                     return
 
+    def _uses_ffmpeg(self) -> bool:
+        return self.ffmpeg_record or self.audio_only
+
     def _build_output_path(self, user: str, *, flv_dump: bool = True) -> str:
         safe_user = sanitize_username(user)
         stamp = time.strftime("%Y.%m.%d_%H-%M-%S", time.localtime())
-        suffix = "_flv.mp4" if flv_dump else ".mp4"
+        if self.audio_only:
+            suffix = ".m4a"
+        elif flv_dump:
+            suffix = "_flv.mp4"
+        else:
+            suffix = ".mp4"
         filename = f"TK_{safe_user}_{stamp}{suffix}"
         if not self.output:
             return filename
@@ -270,14 +322,18 @@ class TikTokRecorder:
             )
         return str(path)
 
-    def _finish_recording(self, output: str, interrupted: bool) -> None:
+    def _finish_recording(
+        self, output: str, interrupted: bool, user: str | None = None
+    ) -> None:
         logger.info(f"Recording finished: {Path(output).resolve()}\n")
         upload_path = output
-        if not self.ffmpeg_record:
+        if not self._uses_ffmpeg() and not self.skip_convert:
             converted = VideoManagement.convert_flv_to_mp4(
-                output, self.bitrate, self.ffmpeg_path
+                output, self.bitrate, self.ffmpeg_path, keep_flv=self.keep_flv
             )
             upload_path = converted or output
+        if user:
+            self._notify(f"@{sanitize_username(user)} recording finished.")
         if self.use_telegram:
             if Path(upload_path).exists():
                 from upload.telegram import Telegram
@@ -329,6 +385,7 @@ class TikTokRecorder:
                     proxy=self.proxy,
                     duration=remaining,
                     bitrate=self.bitrate,
+                    audio_only=self.audio_only,
                     should_stop=should_stop,
                 )
             except KeyboardInterrupt:
@@ -353,17 +410,21 @@ class TikTokRecorder:
                 raise KeyboardInterrupt
             raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
 
-        self._finish_recording(output, interrupted)
+        self._finish_recording(output, interrupted, user)
 
     def start_recording(self, user, room_id):
         """
         Start recording live
         """
-        live_urls = self.tiktok.get_live_url_candidates(room_id, user=user)
+        live_urls = self.tiktok.get_live_url_candidates(
+            room_id, user=user, audio_only=self.audio_only
+        )
         if not live_urls:
             raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
 
-        if self.ffmpeg_record:
+        self._notify(f"@{sanitize_username(user)} is live. Recording started.")
+
+        if self._uses_ffmpeg():
             self._record_with_ffmpeg(user, room_id, live_urls)
             return
 
@@ -483,7 +544,7 @@ class TikTokRecorder:
                 raise KeyboardInterrupt
             raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
 
-        self._finish_recording(output, interrupted)
+        self._finish_recording(output, interrupted, user)
 
     def check_country_blacklisted(self):
         is_blacklisted = self.tiktok.is_country_blacklisted()

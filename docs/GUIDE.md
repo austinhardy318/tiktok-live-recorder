@@ -27,6 +27,14 @@ Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 
 -user USERNAME -mode automatic -output /output -ffmpeg-record
 ```
 
+### Audio only and convert options
+
+- `-audio-only` records through ffmpeg with no video (`-vn`) and writes `.m4a`. The API prefers TikTok `only_audio=1` URLs instead of treating the `ao` origin FLV as video.
+- `-skip-convert` leaves the byte-dump `_flv.mp4` as-is (no remux).
+- `-keep-flv` remuxes to `.mp4` but does not delete the dump.
+
+`-audio-only` already skips remux. `-skip-convert` and `-keep-flv` apply to the default byte-dump path.
+
 <br />
 
 ### How To Get Room_ID
@@ -53,6 +61,8 @@ Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 
    ![image](https://github.com/user-attachments/assets/3e61e39d-81d9-4c93-ae26-c6bccf6a509c)
 
 5) You should now have the parameter values needed to configure the telegram.json file (`api_id`, `api_hash`, and `chat_id`). `chat_id` is required — use a numeric chat ID or `"me"` for Saved Messages.
+
+With `-telegram`, the recorder also sends a start message (`@user is live`) and a finish message before uploading the file. Notify failures are logged and do not stop the recording.
 
 Docker cannot complete Telethon's first-run login (it needs a TTY). Authenticate once on a machine with a terminal, then mount the `*.session` file into the container or set `TELEGRAM_SESSION_PATH` to a writable volume. Do not share one session file across concurrent recorder processes.
 

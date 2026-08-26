@@ -29,6 +29,7 @@ def build_ffmpeg_record_command(
     proxy: str | None = None,
     duration: int | None = None,
     bitrate: str | None = None,
+    audio_only: bool = False,
 ) -> list[str]:
     """Build an ffmpeg argv that pulls a live URL and transcodes to 1080p."""
     cmd = [
@@ -58,6 +59,9 @@ def build_ffmpeg_record_command(
     cmd.extend(["-i", live_url])
     if duration:
         cmd.extend(["-t", str(int(duration))])
+    if audio_only:
+        cmd.extend(["-vn", "-c:a", "aac", "-b:a", "128k", "-y", output])
+        return cmd
     cmd.extend(
         [
             "-vf",
@@ -132,7 +136,7 @@ class VideoManagement:
         return False
 
     @staticmethod
-    def convert_flv_to_mp4(file, bitrate=None, ffmpeg_path=None):
+    def convert_flv_to_mp4(file, bitrate=None, ffmpeg_path=None, keep_flv=False):
         """
         Convert the video from flv format to mp4 format.
 
@@ -165,7 +169,8 @@ class VideoManagement:
             logger.error(f"ffmpeg conversion failed: {format_ffmpeg_error(e)}")
             return None
 
-        os.remove(file)
+        if not keep_flv:
+            os.remove(file)
         logger.info(f"Finished converting {Path(output_file).resolve()}\n")
         return output_file
 
@@ -178,6 +183,7 @@ class VideoManagement:
         proxy: str | None = None,
         duration: int | None = None,
         bitrate: str | None = None,
+        audio_only: bool = False,
         should_stop: Callable[[], bool] | None = None,
     ) -> bool:
         """
@@ -193,8 +199,12 @@ class VideoManagement:
             proxy=proxy,
             duration=duration,
             bitrate=bitrate,
+            audio_only=audio_only,
         )
-        logger.info("Started ffmpeg live recording (transcode to 1920x1080).")
+        if audio_only:
+            logger.info("Started ffmpeg live recording (audio only).")
+        else:
+            logger.info("Started ffmpeg live recording (transcode to 1920x1080).")
         logger.info("[PRESS CTRL + C ONCE TO STOP]")
 
         proc = subprocess.Popen(
