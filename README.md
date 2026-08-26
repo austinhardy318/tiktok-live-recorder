@@ -114,7 +114,6 @@ One-shot (records only if the user is live right now):
 ```bash
 docker run --rm \
   -v ./output:/output \
-  -v ./cookies.json:/app/cookies.json:ro \
   --user "$(id -u):$(id -g)" \
   -e TIKTOK_USER=<username> \
   ghcr.io/austinhardy318/tiktok-live-recorder:latest
@@ -125,7 +124,6 @@ Long-running watch (use this with `restart: unless-stopped`):
 ```bash
 docker run \
   -v ./output:/output \
-  -v ./cookies.json:/app/cookies.json:ro \
   --user "$(id -u):$(id -g)" \
   --stop-timeout 120 \
   -e TIKTOK_USER=<username> \
@@ -138,13 +136,13 @@ CLI flags still work and override env vars. The image defaults `OUTPUT` to `/out
 
 ### Docker Compose
 
-1. Copy the cookie template and add your `sessionid_ss` value (do not commit the filled file):
+1. Set `TIKTOK_USER` (and any other options) in [`docker-compose.yml`](docker-compose.yml).
+2. Optional: copy the cookie template and add `sessionid_ss` if you need a logged-in session (followers mode, restricted lives, some regions). Then uncomment the cookies volume.
 
    ```bash
    cp src/cookies.json cookies.json
    ```
 
-2. Set `TIKTOK_USER` (and any other options) in [`docker-compose.yml`](docker-compose.yml).
 3. Start a watch (`MODE` is already `automatic`):
 
    ```bash
@@ -155,7 +153,7 @@ Manual mode exits when the user is offline — a restart policy will loop. Autom
 
 The image runs as uid 1000. Compose sets `user: "${UID:-1000}:${GID:-1000}"` and `stop_grace_period: 2m` so a compose stop can finish the current file.
 
-**Cookies:** mount `./cookies.json` at `/app/cookies.json`, or set `COOKIES_PATH`. The JSON key is `sessionid_ss` (see [GUIDE](docs/GUIDE.md#how-to-set-cookies)).
+**Cookies:** optional. Public lives work without them. For followers mode, age-restricted rooms, or some regions, mount `./cookies.json` at `/app/cookies.json` or set `COOKIES_PATH`. The JSON key is `sessionid_ss` (see [GUIDE](docs/GUIDE.md#how-to-set-cookies)).
 
 **Telegram:** set `TELEGRAM=true`, uncomment the `telegram.json` and `*.session` volume lines, and set `TELEGRAM_CONFIG_PATH` if the file is not at `/app/telegram.json`. `chat_id` is required. Complete Telethon login once on a TTY. Docker cannot do first-run login.
 
@@ -223,7 +221,7 @@ CLI flags override these. Booleans accept `1`, `true`, `yes`, or `on`.
 | `TIKREC_URL` | `-tikrec-url` | Room-id signing service base URL. |
 | `CHAT_LOG` | `-chat-log` | Write live comments to a `.txt` file. |
 | `TELEGRAM` | `-telegram` | Start/end notify and upload. |
-| `COOKIES_PATH` | — | Path to `cookies.json` (key `sessionid_ss`). |
+| `COOKIES_PATH` | — | Optional path to `cookies.json` (key `sessionid_ss`). |
 | `TELEGRAM_CONFIG_PATH` | — | Path to `telegram.json`. |
 | `TELEGRAM_SESSION_PATH` | — | Telethon session file or directory. |
 

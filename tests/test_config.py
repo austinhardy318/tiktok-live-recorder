@@ -20,10 +20,19 @@ def test_read_cookies_uses_env_path(tmp_path, monkeypatch):
 
 
 @pytest.mark.unit
-def test_read_cookies_missing_file(tmp_path, monkeypatch):
+def test_read_cookies_missing_file_is_optional(tmp_path, monkeypatch):
     monkeypatch.setenv("COOKIES_PATH", str(tmp_path / "missing.json"))
 
-    with pytest.raises(TikTokRecorderError, match="Cookies file not found"):
+    assert read_cookies() == {}
+
+
+@pytest.mark.unit
+def test_read_cookies_rejects_directory(tmp_path, monkeypatch):
+    cookies_dir = tmp_path / "cookies.json"
+    cookies_dir.mkdir()
+    monkeypatch.setenv("COOKIES_PATH", str(cookies_dir))
+
+    with pytest.raises(TikTokRecorderError, match="directory"):
         read_cookies()
 
 

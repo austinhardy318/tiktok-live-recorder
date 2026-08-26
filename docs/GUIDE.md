@@ -11,6 +11,9 @@
 - [Restricted countries](#restricted-country)
 
 ### How to set cookies
+
+Cookies are optional. Public lives record without a session. Add `sessionid_ss` for followers mode, age-restricted rooms, or when TikTok blocks unsigned requests (some countries / WAF).
+
 1) Go to https://www.tiktok.com/.
 2) Open Inspect Element => Ctrl + Shift + I for Windows/Linux and Cmd + Option + I for macOS users. Or, right-click on the web page and choose Inspect to access the Developer tools panel.
 3) Switch to the **Application** tab.
@@ -27,15 +30,16 @@
 
 The JSON key is `sessionid_ss`. Copy `src/cookies.json` to `cookies.json` at the repo root for Compose, or keep using `src/cookies.json` for a local CLI run. Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 
-In Docker, mount the file at `/app/cookies.json`, or set `COOKIES_PATH`. Telegram config supports `TELEGRAM_CONFIG_PATH` the same way. Do not commit a filled `cookies.json`.
+In Docker, uncomment the cookies volume (`./cookies.json` → `/app/cookies.json`) or set `COOKIES_PATH`. A missing cookies file is fine; do not mount a path that does not exist on the host (Docker will create a directory). Telegram config supports `TELEGRAM_CONFIG_PATH` the same way. Do not commit a filled `cookies.json`.
 
 ### Docker Compose
 
 Operator settings live in `docker-compose.yml` (`TIKTOK_USER`, `MODE`, `FFMPEG_RECORD`, …). CLI flags override those env vars. The app does not load a `.env` file.
 
 ```bash
+# optional — only if you need a logged-in session
 cp src/cookies.json cookies.json
-# paste sessionid_ss, then set TIKTOK_USER in docker-compose.yml
+# paste sessionid_ss, uncomment the cookies volume, then set TIKTOK_USER
 docker compose up -d
 ```
 
