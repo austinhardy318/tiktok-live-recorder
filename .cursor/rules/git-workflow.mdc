@@ -1,0 +1,53 @@
+---
+description: Git branching, commits, and pull request workflow
+alwaysApply: true
+---
+
+# Git Workflow
+
+`main` is the default branch. Code changes merge through pull requests on GitHub.
+
+## Before making changes
+
+1. Confirm you are **not** on `main` (or create a branch if you are).
+2. Sync, then branch:
+
+```bash
+git fetch origin main
+git checkout main
+git pull origin main
+git checkout -b feat/short-description   # or fix/, docs/, chore/
+```
+
+Use kebab-case names that match the work.
+
+## While working
+
+- Commit only on the feature branch, never on `main`.
+- Commits only when the user explicitly asks.
+- If `main` moves, merge it into your branch before opening or updating the PR.
+
+## Commits
+
+- Format: `type(scope): description` — feat, fix, docs, style, refactor, test, chore.
+- Never stage `cookies.json` / `telegram.json` with real values, `.env`, or `*.session`.
+
+## Open a pull request
+
+```bash
+git push -u origin HEAD
+gh pr create --base main --title "type(scope): description" --body "$(cat <<'EOF'
+## Summary
+- What changed and why
+
+## Test plan
+- [ ] Checks to run before merge
+EOF
+)"
+```
+
+Return the PR URL to the user.
+
+## Exceptions
+
+- Read-only tasks (questions, reviews, exploration): no branch required.

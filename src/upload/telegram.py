@@ -1,4 +1,6 @@
 import asyncio
+import os
+import threading
 from pathlib import Path
 
 from telethon import TelegramClient
@@ -6,9 +8,24 @@ from telethon import TelegramClient
 from utils.logger_manager import logger
 from utils.utils import read_telegram_config
 
-
 FREE_USER_MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024
 PREMIUM_USER_MAX_FILE_SIZE = 4 * 1024 * 1024 * 1024
+_UPLOAD_LOCK = threading.Lock()
+
+
+def _session_path() -> str:
+    override = os.environ.get("TELEGRAM_SESSION_PATH")
+    if override:
+        session = Path(override)
+        if session.suffix == ".session":
+            session.parent.mkdir(parents=True, exist_ok=True)
+            return str(session.with_suffix(""))
+        session.mkdir(parents=True, exist_ok=True)
+        return str(session / "tiktok_live_recorder_session")
+    config = os.environ.get("TELEGRAM_CONFIG_PATH")
+    if config:
+        return str(Path(config).resolve().parent / "tiktok_live_recorder_session")
+    return str(Path(__file__).resolve().parent.parent / "tiktok_live_recorder_session")
 
 
 class Telegram:
@@ -20,14 +37,14 @@ class Telegram:
         self.chat_id = config["chat_id"]
 
         self.client = TelegramClient(
-            "tiktok_live_recorder_session",
+            _session_path(),
             api_id=self.api_id,
             api_hash=self.api_hash,
         )
 
     def upload(self, file_path: str):
         """
-        Upload a file to the user's Saved Messages via Telethon.
+        Upload a file to the configured Telegram chat via Telethon.
         """
 
         async def _upload():
@@ -35,7 +52,11 @@ class Telegram:
                 await self.client.connect()
 
                 if not await self.client.is_user_authorized():
-                    await self.client.start()
+                    raise RuntimeError(
+                        "Telegram session is not authorized. Complete login "
+                        "once on a machine with a TTY, then mount the "
+                        "*.session file (see docs/GUIDE.md)."
+                    )
 
                 me = await self.client.get_me()
                 is_premium = me.premium
@@ -84,4 +105,5 @@ class Telegram:
             finally:
                 await self.client.disconnect()
 
-        asyncio.run(_upload())
+        with _UPLOAD_LOCK:
+            asyncio.run(_upload())

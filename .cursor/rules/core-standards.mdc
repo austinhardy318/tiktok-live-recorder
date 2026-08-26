@@ -1,0 +1,38 @@
+---
+description: Project standards (always applied)
+alwaysApply: true
+---
+
+# Project Standards
+
+## Python
+
+- PEP 8; format and lint with **Ruff** (line-length 88). Do not introduce Black or Flake8.
+- 4 spaces; type hints where practical; imports: stdlib → third-party → local.
+- Docstrings for public functions and classes.
+
+## Architecture
+
+- `src/core/tiktok_api.py` — TikTok HTTP, room IDs, live checks, stream URLs.
+- `src/core/tiktok_recorder.py` — modes and download/convert orchestration.
+- `src/http_utils/` — sessions only. `src/utils/` — CLI, config, logging, errors, FFmpeg.
+- `src/upload/` — optional post-process upload. Do not scrape or parse rooms from the recorder.
+
+## Consistency
+
+- Domain errors in `utils/custom_exceptions.py`, not message-parsed `ValueError`.
+- One owner per concern (HTTP client, room lookup, download loop, convert).
+- Docker watches: `-mode automatic`. Do not treat offline-in-manual as a crash loop.
+- See `.cursor/rules/recorder-consistency.mdc` and `docs/consistency_backlog.md`.
+
+## Config and secrets
+
+- CLI → `RecorderConfig`. Constants/messages in `utils/enums.py`.
+- Cookies and Telegram credentials stay in their JSON files (or a mounted volume). Never commit real values.
+- See `.cursor/rules/config-secrets.mdc`.
+
+## Workflow
+
+- `pre-commit install` after clone (`ruff` + secret scan).
+- Feature branches + PRs; never commit on `main` (`.cursor/rules/git-workflow.mdc`).
+- Commits: `type(scope): description` (feat, fix, docs, style, refactor, test, chore).

@@ -5,10 +5,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from core.tiktok_recorder import TikTokRecorder  # noqa: E402
-from utils.custom_exceptions import TikTokRecorderError  # noqa: E402
-from utils.enums import Mode  # noqa: E402
+from core.tiktok_recorder import TikTokRecorder, sanitize_username  # noqa: E402
+from utils.custom_exceptions import LiveNotFound, TikTokRecorderError  # noqa: E402
+from utils.enums import Mode, TimeOut  # noqa: E402
 from utils.recorder_config import RecorderConfig  # noqa: E402
+
+pytestmark = pytest.mark.integration
 
 
 class FakeTikTokAPI:
@@ -97,3 +99,310 @@ def test_setup_keeps_manual_room_id_allowed_when_country_check_is_blocked():
         "is_country_blacklisted",
         "is_room_alive:1234567890",
     ]
+
+
+@pytest.mark.unit
+def test_sanitize_username_strips_path_components():
+    assert sanitize_username("../etc/passwd") == "passwd"
+    assert sanitize_username("elsa8064") == "elsa8064"
+    assert sanitize_username("") == "unknown"
+    assert sanitize_username("bad/name") == "name"
+
+
+def test_build_output_path_creates_directory_and_stays_inside(tmp_path):
+    recorder = TikTokRecorder(
+        RecorderConfig(mode=Mode.MANUAL, user="creator", output=str(tmp_path / "out"))
+    )
+
+    path = Path(recorder._build_output_path("../etc/passwd"))
+
+    assert path.parent == (tmp_path / "out").resolve()
+    assert path.parent.is_dir()
+    assert path.name.startswith("TK_passwd_")
+    assert path.is_relative_to((tmp_path / "out").resolve())
+
+
+def test_start_recording_uploads_converted_file(tmp_path, monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(
+            mode=Mode.MANUAL,
+            user="creator",
+            output=str(tmp_path),
+            use_telegram=True,
+        )
+    )
+
+    class LiveAPI:
+        def __init__(self):
+            self.alive_checks = 0
+
+        def get_live_url_candidates(self, room_id, user=None):
+            return ["https://cdn/live.flv"]
+
+        def is_room_alive(self, room_id):
+            self.alive_checks += 1
+            return self.alive_checks == 1
+
+        def download_live_stream(self, live_url):
+            yield b"x" * 5000
+
+    uploaded = {}
+
+    class FakeTelegram:
+        def upload(self, file_path):
+            uploaded["path"] = file_path
+
+    def fake_convert(file, bitrate=None, ffmpeg_path=None):
+        out = file.replace("_flv.mp4", ".mp4")
+        Path(out).write_bytes(b"mp4")
+        return out
+
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.convert_flv_to_mp4",
+        fake_convert,
+    )
+    monkeypatch.setattr("upload.telegram.Telegram", FakeTelegram)
+    recorder.tiktok = LiveAPI()
+    recorder.start_recording("creator", "123")
+
+    converted = Path(uploaded["path"])
+    assert converted.parent == tmp_path.resolve()
+    assert converted.name.endswith(".mp4")
+    assert "_flv" not in converted.name
+
+
+def test_start_recording_ffmpeg_skips_byte_dump(tmp_path, monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(
+            mode=Mode.MANUAL,
+            user="creator",
+            output=str(tmp_path),
+            ffmpeg_record=True,
+            use_telegram=True,
+        )
+    )
+    recorded = {}
+
+    class LiveAPI:
+        def get_live_url_candidates(self, room_id, user=None):
+            return ["https://cdn/live.flv"]
+
+        def is_room_alive(self, room_id):
+            raise AssertionError("byte-dump poll should not run")
+
+        def download_live_stream(self, live_url):
+            raise AssertionError("byte dump should not run")
+
+    class FakeTelegram:
+        def upload(self, file_path):
+            recorded["upload"] = file_path
+
+    def fake_ffmpeg(live_url, output, **kwargs):
+        recorded["url"] = live_url
+        recorded["output"] = output
+        Path(output).write_bytes(b"mp4" * 2000)
+        return True
+
+    convert_calls = []
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.record_live_with_ffmpeg",
+        fake_ffmpeg,
+    )
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.convert_flv_to_mp4",
+        lambda *args, **kwargs: convert_calls.append(args) or None,
+    )
+    monkeypatch.setattr("upload.telegram.Telegram", FakeTelegram)
+    recorder.tiktok = LiveAPI()
+    recorder.start_recording("creator", "123")
+
+    assert recorded["url"] == "https://cdn/live.flv"
+    assert Path(recorded["output"]).name.endswith(".mp4")
+    assert "_flv" not in Path(recorded["output"]).name
+    assert convert_calls == []
+    assert recorded["upload"] == recorded["output"]
+
+
+def test_start_recording_ffmpeg_tries_next_url(tmp_path, monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(
+            mode=Mode.MANUAL,
+            user="creator",
+            output=str(tmp_path),
+            ffmpeg_record=True,
+        )
+    )
+    urls = []
+
+    class LiveAPI:
+        def get_live_url_candidates(self, room_id, user=None):
+            return ["https://cdn/a.flv", "https://cdn/b.flv"]
+
+        def is_room_alive(self, room_id):
+            return True
+
+    def fake_ffmpeg(live_url, output, **kwargs):
+        urls.append(live_url)
+        if live_url.endswith("a.flv"):
+            return False
+        Path(output).write_bytes(b"mp4" * 2000)
+        return True
+
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.record_live_with_ffmpeg",
+        fake_ffmpeg,
+    )
+    recorder.tiktok = LiveAPI()
+    recorder.start_recording("creator", "123")
+    assert urls == ["https://cdn/a.flv", "https://cdn/b.flv"]
+
+
+def test_setup_does_not_replace_api_client():
+    recorder = TikTokRecorder(
+        RecorderConfig(mode=Mode.MANUAL, user="creator", cookies={})
+    )
+    fake_api = FakeTikTokAPI(blacklisted=False)
+    recorder.tiktok = fake_api
+
+    recorder._setup()
+
+    assert recorder.tiktok is fake_api
+
+
+@pytest.mark.unit
+def test_automatic_mode_sleeps_after_successful_recording(monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(mode=Mode.AUTOMATIC, user="creator", automatic_interval=3)
+    )
+    recorder.tiktok = FakeTikTokAPI(blacklisted=False)
+    recorder.manual_mode = lambda: None
+    waits = []
+
+    def fake_wait(timeout=None):
+        waits.append(timeout)
+        return True
+
+    monkeypatch.setattr(recorder._stop, "wait", fake_wait)
+    recorder.automatic_mode()
+
+    assert waits == [3 * TimeOut.ONE_MINUTE]
+
+
+@pytest.mark.unit
+def test_followers_recordings_are_not_daemon_threads(monkeypatch):
+    recorder = TikTokRecorder(RecorderConfig(mode=Mode.FOLLOWERS, cookies={}))
+    started = []
+
+    class FakeThread:
+        def __init__(self, target=None, args=(), daemon=None):
+            self.daemon = daemon
+            started.append(self)
+
+        def start(self):
+            return None
+
+        def is_alive(self):
+            return True
+
+        def join(self, timeout=None):
+            return None
+
+    recorder.tiktok = FakeTikTokAPI(blacklisted=False)
+    recorder.tiktok.get_followers_list = lambda sec_uid: ["alice"]
+    recorder.sec_uid = "sec"
+    monkeypatch.setattr("core.tiktok_recorder.Thread", FakeThread)
+
+    def fake_wait(timeout=None):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(recorder._stop, "wait", fake_wait)
+
+    with pytest.raises(KeyboardInterrupt):
+        recorder.followers_mode()
+
+    assert started
+    assert all(thread.daemon is False for thread in started)
+    assert recorder._stop.is_set()
+
+
+@pytest.mark.unit
+def test_start_recording_stops_when_stop_event_is_set(tmp_path):
+    recorder = TikTokRecorder(
+        RecorderConfig(mode=Mode.MANUAL, user="creator", output=str(tmp_path))
+    )
+    recorder._stop.set()
+
+    class LiveAPI:
+        def get_live_url_candidates(self, room_id, user=None):
+            return ["https://cdn/live.flv"]
+
+        def is_room_alive(self, room_id):
+            raise AssertionError("should not poll after stop")
+
+        def download_live_stream(self, live_url):
+            raise AssertionError("should not download after stop")
+
+    recorder.tiktok = LiveAPI()
+    with pytest.raises(LiveNotFound, match="Unable to retrieve live streaming url"):
+        recorder.start_recording("creator", "123")
+
+
+@pytest.mark.unit
+def test_automatic_mode_exits_after_interrupt(monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(mode=Mode.AUTOMATIC, user="creator", automatic_interval=5)
+    )
+    recorder.tiktok = FakeTikTokAPI(blacklisted=False)
+
+    def boom():
+        raise KeyboardInterrupt
+
+    recorder.manual_mode = boom
+    waits = []
+    monkeypatch.setattr(
+        recorder._stop, "wait", lambda timeout=None: waits.append(timeout)
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        recorder.automatic_mode()
+
+    assert recorder._stop.is_set()
+    assert waits == []
+
+
+@pytest.mark.unit
+def test_duration_does_not_reset_on_reconnect(tmp_path, monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(
+            mode=Mode.MANUAL,
+            user="creator",
+            output=str(tmp_path),
+            duration=5,
+        )
+    )
+    clock = {"now": 100.0}
+    downloads = {"count": 0}
+
+    monkeypatch.setattr("core.tiktok_recorder.time.time", lambda: clock["now"])
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.convert_flv_to_mp4",
+        lambda *args, **kwargs: None,
+    )
+
+    class LiveAPI:
+        def get_live_url_candidates(self, room_id, user=None):
+            return ["https://cdn/live.flv"]
+
+        def is_room_alive(self, room_id):
+            return True
+
+        def download_live_stream(self, live_url):
+            downloads["count"] += 1
+            if downloads["count"] > 1:
+                raise AssertionError("duration should stop before reconnect")
+            yield b"x" * 5000
+            clock["now"] = 106.0
+
+    recorder.tiktok = LiveAPI()
+    recorder.start_recording("creator", "123")
+    assert downloads["count"] == 1

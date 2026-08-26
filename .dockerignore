@@ -1,0 +1,13 @@
+.git
+.cursor
+.pytest_cache
+.ruff_cache
+tests
+**/*.pyc
+**/__pycache__
+**/cookies.json
+**/telegram.json
+**/*.session
+.env
+*.md
+docs

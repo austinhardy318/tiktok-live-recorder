@@ -1,0 +1,36 @@
+---
+description: pytest conventions for the recorder
+globs: tests/**/*.py
+alwaysApply: false
+---
+
+# Testing Standards
+
+## Structure
+
+- pytest under `tests/`, split by feature (`cli/`, API, recorder). Keep basenames unique.
+- Shared fixtures stay in `tests/conftest.py` or `tests/fixtures/`.
+- Split a file only when it mixes unrelated domains. No `partN` files.
+
+## Markers
+
+- `unit` — pure logic, no HTTP.
+- `integration` — recorder/API wired with fakes.
+- `network` — real network; opt-in only. Default CI must not require it.
+
+## Hermeticity
+
+- Never call live TikTok, tikrec, or EulerStream. Fake `HttpClient` / `TikTokAPI`.
+- Never read a developer's real `cookies.json` or `telegram.json`.
+- Use `tmp_path` for output files. Do not write into the repo tree.
+- Patch the production import path (the module the code under test imported).
+
+## Coverage targets
+
+- Room-alive / stream-URL parsing, CLI validation, `_setup` ordering.
+- Add tests when touching: download loop, automatic retry, URL parsing, cookies missing, convert, Telegram wiring.
+
+## Pre-PR
+
+- `uv run pytest`
+- `uv run ruff format .` and `uv run ruff check .`

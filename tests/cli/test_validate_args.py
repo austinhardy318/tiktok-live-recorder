@@ -7,6 +7,8 @@ from utils.args_handler import validate_and_parse_args
 from utils.custom_exceptions import ArgsParseError
 from utils.enums import Mode
 
+pytestmark = pytest.mark.unit
+
 
 def test_manual_mode_valid_with_user(monkeypatch):
     monkeypatch.setattr(
@@ -183,6 +185,58 @@ def test_invalid_url(monkeypatch):
         match="The provided URL does not appear to be a valid TikTok live URL.",
     ):
         validate_and_parse_args()
+
+
+def test_forged_tiktok_url_is_rejected(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "tiktok-live-recorder",
+            "-url",
+            "https://evil.example/www.tiktok.com",
+        ],
+    )
+    with pytest.raises(
+        ArgsParseError,
+        match="The provided URL does not appear to be a valid TikTok live URL.",
+    ):
+        validate_and_parse_args()
+
+
+def test_duration_less_than_one(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "tiktok-live-recorder",
+            "-user",
+            "test",
+            "-duration",
+            "0",
+        ],
+    )
+    with pytest.raises(
+        ArgsParseError,
+        match="Incorrect duration value. Must be one second or more",
+    ):
+        validate_and_parse_args()
+
+
+def test_ffmpeg_record_flag(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "tiktok-live-recorder",
+            "-user",
+            "test",
+            "-ffmpeg-record",
+        ],
+    )
+    args, mode = validate_and_parse_args()
+    assert args.ffmpeg_record is True
+    assert mode == Mode.MANUAL
 
 
 def test_automatic_interval_less_than_one(monkeypatch):

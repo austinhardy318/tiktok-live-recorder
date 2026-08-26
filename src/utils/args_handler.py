@@ -107,6 +107,16 @@ def parse_args():
     )
 
     parser.add_argument(
+        "-ffmpeg-record",
+        dest="ffmpeg_record",
+        action="store_true",
+        help=(
+            "Record through ffmpeg (transcode to 1080p) instead of dumping FLV bytes.\n"
+            "Use this when group lives or a poor uplink change resolution mid-stream."
+        ),
+    )
+
+    parser.add_argument(
         "-no-update-check",
         dest="update_check",
         action="store_false",
@@ -159,20 +169,18 @@ def validate_and_parse_args():
     ):
         raise ArgsParseError("Please provide only one among username, room ID, or URL.")
 
-    # Edit: now arg.user is a list
     if args.user and len(args.user) == 1:
         args.user = args.user[0]
-
-    if (
-        (isinstance(args.user, str) and args.user and args.room_id)
-        or (isinstance(args.user, str) and args.user and args.url)
-        or (args.room_id and args.url)
-    ):
-        raise ArgsParseError("Please provide only one among username, room ID, or URL.")
 
     if args.automatic_interval < 1:
         raise ArgsParseError(
             "Incorrect automatic_interval value. Must be one minute or more."
+        )
+
+    if args.duration is not None and args.duration < 1:
+        raise ArgsParseError(
+            "Incorrect duration value. Must be one second or more "
+            "(omit the flag for unlimited)."
         )
 
     if args.mode == "manual":

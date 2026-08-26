@@ -1,16 +1,36 @@
+import re
 import time
 from http.client import HTTPException
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 
 from requests import RequestException
 
 from core.tiktok_api import TikTokAPI
+from utils.custom_exceptions import LiveNotFound, TikTokRecorderError, UserLiveError
+from utils.enums import Error, Mode, TimeOut, TikTokError
 from utils.logger_manager import logger
 from utils.recorder_config import RecorderConfig
-from utils.video_management import VideoManagement
-from utils.custom_exceptions import LiveNotFound, UserLiveError, TikTokRecorderError
-from utils.enums import Mode, Error, TimeOut, TikTokError
+from utils.video_management import MIN_RECORDING_BYTES, VideoManagement
+
+_RETRYABLE_HTTP = (ConnectionError, RequestException, HTTPException)
+try:
+    from curl_cffi.requests.exceptions import RequestException as _CurlRequestException
+except ImportError:
+    pass
+else:
+    if _CurlRequestException not in _RETRYABLE_HTTP:
+        _RETRYABLE_HTTP = (*_RETRYABLE_HTTP, _CurlRequestException)
+
+
+def sanitize_username(user: str | None) -> str:
+    """Strip path characters so a display name cannot escape -output."""
+    if not user:
+        return "unknown"
+    cleaned = str(user).replace("\\", "/").split("/")[-1]
+    cleaned = cleaned.replace("..", "")
+    cleaned = re.sub(r"[^\w.\-]", "_", cleaned).strip("._")
+    return cleaned or "unknown"
 
 
 class TikTokRecorder:
@@ -26,9 +46,14 @@ class TikTokRecorder:
         self.output = config.output
         self.bitrate = config.bitrate
         self.ffmpeg_path = config.ffmpeg_path
+        self.ffmpeg_record = config.ffmpeg_record
+        self.proxy = config.proxy
         self.use_telegram = config.use_telegram
-        self._proxy = config.proxy
-        self._cookies = config.cookies
+        self._stop = Event()
+
+    def _wait_or_stop(self, seconds: float) -> bool:
+        """Sleep unless stop is set. Returns True when the recorder should exit."""
+        return self._stop.wait(timeout=seconds)
 
     def _setup(self):
         """Resolve user/room data and validate prerequisites via network calls."""
@@ -60,11 +85,6 @@ class TikTokRecorder:
                     f"ROOM_ID:  {self.room_id}"
                     + ("\n" if not self.tiktok.is_room_alive(self.room_id) else "")
                 )
-
-        # If proxy was used for the initial checks, switch to a direct connection
-        # for the actual stream download to avoid proxy bottlenecks
-        if self._proxy:
-            self.tiktok = TikTokAPI(proxy=None, cookies=self._cookies)
 
     def run(self):
         """
@@ -99,30 +119,79 @@ class TikTokRecorder:
         self.start_recording(self.user, self.room_id)
 
     def automatic_mode(self):
-        while True:
+        try:
+            self._automatic_loop()
+        except KeyboardInterrupt:
+            self._stop.set()
+            raise
+
+    def _automatic_loop(self):
+        while not self._stop.is_set():
             try:
                 self.room_id = self.tiktok.get_room_id_from_user(self.user)
                 self.manual_mode()
+                if self._stop.is_set():
+                    return
+                logger.info(
+                    f"Waiting {self.automatic_interval} minutes before recheck\n"
+                )
+                if self._wait_or_stop(self.automatic_interval * TimeOut.ONE_MINUTE):
+                    return
 
             except (UserLiveError, LiveNotFound) as ex:
                 logger.info(ex)
                 logger.info(
                     f"Waiting {self.automatic_interval} minutes before recheck\n"
                 )
-                time.sleep(self.automatic_interval * TimeOut.ONE_MINUTE)
+                if self._wait_or_stop(self.automatic_interval * TimeOut.ONE_MINUTE):
+                    return
 
-            except (ConnectionError, RequestException, HTTPException):
+            except _RETRYABLE_HTTP:
                 logger.error(Error.CONNECTION_CLOSED_AUTOMATIC)
-                time.sleep(TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE)
+                if self._wait_or_stop(TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE):
+                    return
+
+    def _join_follower_recordings(self, active_recordings: dict) -> None:
+        for follower, thread in list(active_recordings.items()):
+            if thread.is_alive():
+                logger.info(f"Waiting for @{follower} recording to finish...")
+                thread.join(timeout=TimeOut.FOLLOWER_JOIN)
+                if thread.is_alive():
+                    logger.warning(
+                        f"@{follower} recording did not stop within "
+                        f"{TimeOut.FOLLOWER_JOIN} seconds."
+                    )
+            del active_recordings[follower]
 
     def followers_mode(self):
-        active_recordings = {}  # follower -> Thread
+        active_recordings = {}
 
-        while True:
+        try:
+            self._followers_loop(active_recordings)
+        except KeyboardInterrupt:
+            logger.info("Stop signal received. Waiting for recordings to finish...")
+            self._stop.set()
+            self._join_follower_recordings(active_recordings)
+            raise
+
+    def _run_follower_recording(self, follower: str, room_id: str) -> None:
+        try:
+            self.start_recording(follower, room_id)
+        except (UserLiveError, LiveNotFound) as exc:
+            logger.info(f"@{follower}: {exc}")
+        except TikTokRecorderError as exc:
+            logger.error(f"@{follower}: {exc}")
+        except Exception as exc:
+            logger.error(f"@{follower} recording failed: {exc}", exc_info=True)
+
+    def _followers_loop(self, active_recordings: dict) -> None:
+        while not self._stop.is_set():
             try:
                 followers = self.tiktok.get_followers_list(self.sec_uid)
 
                 for follower in followers:
+                    if self._stop.is_set():
+                        return
                     if follower in active_recordings:
                         if not active_recordings[follower].is_alive():
                             logger.info(f"Recording of @{follower} finished.")
@@ -139,14 +208,15 @@ class TikTokRecorder:
                         logger.info(f"@{follower} is live. Starting recording...")
 
                         thread = Thread(
-                            target=self.start_recording,
+                            target=self._run_follower_recording,
                             args=(follower, room_id),
-                            daemon=True,
+                            daemon=False,
                         )
                         thread.start()
                         active_recordings[follower] = thread
 
-                        time.sleep(2.5)
+                        if self._wait_or_stop(2.5):
+                            return
 
                     except TikTokRecorderError as e:
                         logger.error(f"Error while processing @{follower}: {e}")
@@ -159,30 +229,131 @@ class TikTokRecorder:
                         )
                         continue
 
-                print()
                 logger.info(
                     f"Waiting {self.automatic_interval} minutes for the next check..."
                 )
-                time.sleep(self.automatic_interval * TimeOut.ONE_MINUTE)
+                if self._wait_or_stop(self.automatic_interval * TimeOut.ONE_MINUTE):
+                    return
 
             except (UserLiveError, LiveNotFound) as ex:
                 logger.info(ex)
                 logger.info(
                     f"Waiting {self.automatic_interval} minutes before recheck\n"
                 )
-                time.sleep(self.automatic_interval * TimeOut.ONE_MINUTE)
+                if self._wait_or_stop(self.automatic_interval * TimeOut.ONE_MINUTE):
+                    return
 
-            except (ConnectionError, RequestException, HTTPException):
+            except TikTokRecorderError as ex:
+                logger.error(ex)
+                if self._wait_or_stop(self.automatic_interval * TimeOut.ONE_MINUTE):
+                    return
+
+            except _RETRYABLE_HTTP:
                 logger.error(Error.CONNECTION_CLOSED_AUTOMATIC)
-                time.sleep(TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE)
+                if self._wait_or_stop(TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE):
+                    return
 
-    def _build_output_path(self, user: str) -> str:
-        filename = (
-            f"TK_{user}_{time.strftime('%Y.%m.%d_%H-%M-%S', time.localtime())}_flv.mp4"
-        )
-        if self.output:
-            return str(Path(self.output) / filename)
-        return filename
+    def _build_output_path(self, user: str, *, flv_dump: bool = True) -> str:
+        safe_user = sanitize_username(user)
+        stamp = time.strftime("%Y.%m.%d_%H-%M-%S", time.localtime())
+        suffix = "_flv.mp4" if flv_dump else ".mp4"
+        filename = f"TK_{safe_user}_{stamp}{suffix}"
+        if not self.output:
+            return filename
+
+        out_dir = Path(self.output).resolve()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = (out_dir / filename).resolve()
+        if not path.is_relative_to(out_dir):
+            raise TikTokRecorderError(
+                "Refusing to write a recording outside the output directory."
+            )
+        return str(path)
+
+    def _finish_recording(self, output: str, interrupted: bool) -> None:
+        logger.info(f"Recording finished: {Path(output).resolve()}\n")
+        upload_path = output
+        if not self.ffmpeg_record:
+            converted = VideoManagement.convert_flv_to_mp4(
+                output, self.bitrate, self.ffmpeg_path
+            )
+            upload_path = converted or output
+        if self.use_telegram:
+            if Path(upload_path).exists():
+                from upload.telegram import Telegram
+
+                Telegram().upload(str(Path(upload_path).resolve()))
+            else:
+                logger.error("Telegram upload skipped: output file is missing.")
+        if interrupted:
+            raise KeyboardInterrupt
+
+    def _record_with_ffmpeg(self, user, room_id, live_urls: list[str]) -> None:
+        output = self._build_output_path(user, flv_dump=False)
+        recording_started = time.time()
+        interrupted = False
+        completed = False
+
+        for index, live_url in enumerate(live_urls, start=1):
+            if self._stop.is_set():
+                break
+            remaining = None
+            if self.duration:
+                remaining = self.duration - int(time.time() - recording_started)
+                if remaining < 1:
+                    break
+                logger.info(
+                    f"Started ffmpeg recording for {remaining} seconds "
+                    f"(stream {index}/{len(live_urls)})"
+                )
+            else:
+                logger.info(
+                    f"Started ffmpeg recording (stream {index}/{len(live_urls)})..."
+                )
+
+            def should_stop() -> bool:
+                if self._stop.is_set():
+                    return True
+                if self.duration and (time.time() - recording_started) >= self.duration:
+                    return True
+                try:
+                    return not self.tiktok.is_room_alive(room_id)
+                except Exception:
+                    return False
+
+            try:
+                completed = VideoManagement.record_live_with_ffmpeg(
+                    live_url,
+                    output,
+                    ffmpeg_path=self.ffmpeg_path or "ffmpeg",
+                    proxy=self.proxy,
+                    duration=remaining,
+                    bitrate=self.bitrate,
+                    should_stop=should_stop,
+                )
+            except KeyboardInterrupt:
+                logger.info("Recording stopped by user.")
+                self._stop.set()
+                interrupted = True
+                completed = Path(output).is_file() and (
+                    Path(output).stat().st_size >= MIN_RECORDING_BYTES
+                )
+                break
+
+            if completed:
+                break
+            logger.warning(
+                f"Stream {index}/{len(live_urls)} produced no usable ffmpeg output. "
+                "Trying another CDN/quality..."
+            )
+
+        if not completed:
+            Path(output).unlink(missing_ok=True)
+            if interrupted:
+                raise KeyboardInterrupt
+            raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
+
+        self._finish_recording(output, interrupted)
 
     def start_recording(self, user, room_id):
         """
@@ -192,10 +363,22 @@ class TikTokRecorder:
         if not live_urls:
             raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
 
+        if self.ffmpeg_record:
+            self._record_with_ffmpeg(user, room_id, live_urls)
+            return
+
         output = self._build_output_path(user)
 
         min_stream_bytes = 4096
+        recording_started = time.time()
+        interrupted = False
+        completed = False
         for index, live_url in enumerate(live_urls, start=1):
+            if self._stop.is_set():
+                break
+            if self.duration and (time.time() - recording_started) >= self.duration:
+                break
+
             if self.duration:
                 logger.info(
                     f"Started recording for {self.duration} seconds "
@@ -214,20 +397,35 @@ class TikTokRecorder:
                 stream_ended = False
                 while not stop_recording:
                     try:
+                        if self._stop.is_set():
+                            logger.info("Recording stopped by user.")
+                            break
+
+                        if (
+                            self.duration
+                            and (time.time() - recording_started) >= self.duration
+                        ):
+                            stop_recording = True
+                            break
+
                         if not self.tiktok.is_room_alive(room_id):
                             logger.info("User is no longer live. Stopping recording.")
                             break
 
-                        start_time = time.time()
                         for chunk in self.tiktok.download_live_stream(live_url):
+                            if self._stop.is_set():
+                                stop_recording = True
+                                break
                             buffer.extend(chunk)
                             bytes_written += len(chunk)
                             if len(buffer) >= buffer_size:
                                 out_file.write(buffer)
                                 buffer.clear()
 
-                            elapsed_time = time.time() - start_time
-                            if self.duration and elapsed_time >= self.duration:
+                            if (
+                                self.duration
+                                and (time.time() - recording_started) >= self.duration
+                            ):
                                 stop_recording = True
                                 break
                         else:
@@ -239,15 +437,23 @@ class TikTokRecorder:
                     except ConnectionError:
                         if self.mode == Mode.AUTOMATIC:
                             logger.error(Error.CONNECTION_CLOSED_AUTOMATIC)
-                            time.sleep(TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE)
+                            if self._wait_or_stop(
+                                TimeOut.CONNECTION_CLOSED * TimeOut.ONE_MINUTE
+                            ):
+                                stop_recording = True
+                        elif self._wait_or_stop(TimeOut.NETWORK_RETRY):
+                            stop_recording = True
 
-                    except (RequestException, HTTPException) as ex:
-                        logger.warning(f"Network hiccup, retrying: {ex}")
-                        time.sleep(2)
+                    except _RETRYABLE_HTTP as ex:
+                        logger.warning(f"Network hiccup, retrying: {type(ex).__name__}")
+                        if self._wait_or_stop(TimeOut.NETWORK_RETRY):
+                            stop_recording = True
 
                     except KeyboardInterrupt:
                         logger.info("Recording stopped by user.")
+                        self._stop.set()
                         stop_recording = True
+                        interrupted = True
 
                     except Exception as ex:
                         logger.error(
@@ -263,18 +469,21 @@ class TikTokRecorder:
                         out_file.flush()
 
             if bytes_written >= min_stream_bytes:
+                completed = True
                 break
 
             logger.warning(
                 f"Stream {index}/{len(live_urls)} returned only {bytes_written} bytes. "
                 "Trying another CDN/quality..."
             )
-        else:
+
+        if not completed:
             Path(output).unlink(missing_ok=True)
+            if interrupted:
+                raise KeyboardInterrupt
             raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
 
-        logger.info(f"Recording finished: {Path(output).resolve()}\n")
-        VideoManagement.convert_flv_to_mp4(output, self.bitrate, self.ffmpeg_path)
+        self._finish_recording(output, interrupted)
 
     def check_country_blacklisted(self):
         is_blacklisted = self.tiktok.is_country_blacklisted()

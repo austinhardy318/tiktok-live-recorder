@@ -5,7 +5,7 @@ class Regex(Enum):
     def __str__(self):
         return str(self.value)
 
-    IS_TIKTOK_LIVE = r".*www\.tiktok\.com.*|.*vm\.tiktok\.com.*"
+    IS_TIKTOK_LIVE = r"^https?://((www|vm)\.)?tiktok\.com/"
 
 
 class TimeOut(IntEnum):
@@ -19,12 +19,34 @@ class TimeOut(IntEnum):
     ONE_MINUTE = 60
     AUTOMATIC_MODE = 5
     CONNECTION_CLOSED = 2
+    HTTP_CONNECT = 15
+    HTTP_READ = 30
+    STREAM_READ = 120
+    FOLLOWER_JOIN = 90
+    NETWORK_RETRY = 2
+    FFMPEG_STOP = 20
+    FFMPEG_POLL = 2
 
 
 class StatusCode(IntEnum):
     OK = 200
     REDIRECT = 302
     MOVED = 301
+
+
+class TikTokApiId(IntEnum):
+    """Identifiers used in TikTok webcast / web API query strings."""
+
+    AID = 1988
+    WAF_RESTRICTED = 4003110
+    LIVE_ROOM_STATUS = 2
+
+
+class TikTokApiQuery(Enum):
+    def __str__(self):
+        return str(self.value)
+
+    REGION = "CH"
 
 
 class Mode(IntEnum):
@@ -60,26 +82,26 @@ class TikTokError(Enum):
     COUNTRY_BLACKLISTED = (
         "Captcha required or country blocked. "
         "Use a VPN, room_id, or authenticate with cookies.\n"
-        "How to set cookies: https://github.com/Michele0303/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies\n"
-        "How to get room_id: https://github.com/Michele0303/TikTok-Live-Recorder/blob/main/docs/GUIDE.md#how-to-get-room_id\n"
+        "How to set cookies: https://github.com/austinhardy318/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies\n"
+        "How to get room_id: https://github.com/austinhardy318/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-get-room_id\n"
     )
 
     COUNTRY_BLACKLISTED_AUTO_MODE = (
         "Automatic mode is available only in unblocked countries. "
         "Use a VPN or authenticate with cookies.\n"
-        "How to set cookies: https://github.com/Michele0303/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies\n"
+        "How to set cookies: https://github.com/austinhardy318/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies\n"
     )
 
     COUNTRY_BLACKLISTED_FOLLOWERS_MODE = (
         "Followers mode is available only in unblocked countries. "
         "Use a VPN or authenticate with cookies.\n"
-        "How to set cookies: https://github.com/Michele0303/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies\n"
+        "How to set cookies: https://github.com/austinhardy318/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies\n"
     )
 
     ACCOUNT_PRIVATE = (
         "Account is private, login required. "
         "Please add your cookies to cookies.json "
-        "https://github.com/Michele0303/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies"
+        "https://github.com/austinhardy318/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies"
     )
 
     ACCOUNT_PRIVATE_FOLLOW = (
@@ -89,7 +111,7 @@ class TikTokError(Enum):
     LIVE_RESTRICTION = (
         "Live is private, login required. "
         "Please add your cookies to cookies.json"
-        "https://github.com/Michele0303/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies"
+        "https://github.com/austinhardy318/tiktok-live-recorder/blob/main/docs/GUIDE.md#how-to-set-cookies"
     )
 
     USERNAME_ERROR = "Username / RoomID not found or the user has never been in live."
