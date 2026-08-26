@@ -5,7 +5,7 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
 ## Docker restart loop when the user is offline
 
 - **Symptom:** Container reprints the banner and a `UserLiveError` traceback every
-  few seconds. Example: `@elsa8064` with a room ID but no live stream.
+  few seconds. Example: `@username` with a room ID but no live stream.
 - **Root cause:** Default mode is `manual`, which exits when the room is not
   alive. `restart: unless-stopped` relaunches on any exit, including 0.
 - **Fix:** Use `MODE=automatic` (see `docker-compose.yml`). Offline is

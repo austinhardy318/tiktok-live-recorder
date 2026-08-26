@@ -99,8 +99,6 @@ Images are published to GitHub Container Registry on push (`latest` on `main`, p
 
 `ghcr.io/austinhardy318/tiktok-live-recorder`
 
-If the package is private after the first build, set it to public under the repo **Packages** tab (or `docker login ghcr.io`).
-
 ```bash
 docker pull ghcr.io/austinhardy318/tiktok-live-recorder:latest
 ```
