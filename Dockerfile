@@ -17,7 +17,7 @@ WORKDIR /app
 
 # Install dependencies first for better layer caching
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --extra chat --no-install-project
 
 # Copy source code
 COPY src/ ./

@@ -38,10 +38,12 @@ bare `ValueError` for "user is not live" and then parse the message upstream.
 ## Config and secrets
 
 - Operator input is CLI flags or matching env vars (`TIKTOK_USER`, `MODE`, …)
-  → `RecorderConfig`. CLI wins. Do not load `.env` in Python.
+  → `RecorderConfig`. CLI wins. Do not load `.env` in Python. Compose sets
+  env in `docker-compose.yml`.
 - `src/cookies.json` uses `sessionid_ss`. `src/telegram.json` holds Telegram API
   credentials. Empty templates may be committed; filled values must not.
-- Docker: mount those files. Do not bake session cookies into the image.
+- Docker: mount those files from the repo root (`cookies.json`). Do not bake
+  session cookies into the image.
 
 ## Docker
 

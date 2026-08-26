@@ -54,7 +54,7 @@ Run four parallel read-only passes, then fan out by pattern family.
 
 ### 4. Docs / rules / Docker
 
-- README/GUIDE/compose examples still default to manual mode for long-run
+- README/GUIDE/`docker-compose.yml` still default to manual mode for long-run
 - `AGENTS.md` tables out of sync with `src/`
 - Rules encode a pattern the docs omit
 

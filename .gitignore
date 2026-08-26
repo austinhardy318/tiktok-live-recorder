@@ -141,6 +141,9 @@ tiktok-recorder.log
 # local secret overrides (keep the empty templates in src/)
 cookies.local.json
 telegram.local.json
+/cookies.json
+/telegram.json
+/output/
 enums_temp.py
 
 # macOS folder metadata

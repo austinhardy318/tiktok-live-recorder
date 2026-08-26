@@ -29,9 +29,9 @@ chat = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Michele0303/tiktok-live-recorder"
-Repository = "https://github.com/Michele0303/tiktok-live-recorder"
-Issues = "https://github.com/Michele0303/tiktok-live-recorder/issues"
+Homepage = "https://github.com/austinhardy318/tiktok-live-recorder"
+Repository = "https://github.com/austinhardy318/tiktok-live-recorder"
+Issues = "https://github.com/austinhardy318/tiktok-live-recorder/issues"
 
 [project.scripts]
 tiktok-live-recorder = "main:main"
