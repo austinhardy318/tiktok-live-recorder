@@ -3,7 +3,9 @@
 
 services:
   tiktok-live-recorder:
-    image: michele0303/tiktok-live-recorder:latest
+    image: ghcr.io/austinhardy318/tiktok-live-recorder:latest
+    # Uncomment to build from this checkout instead of pulling GHCR:
+    # build: .
     container_name: tiktok-live-recorder
     restart: unless-stopped
     user: "${UID:-1000}:${GID:-1000}"
