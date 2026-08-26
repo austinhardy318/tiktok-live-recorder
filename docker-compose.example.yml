@@ -24,3 +24,6 @@ services:
       - "5"
       # Uncomment if group lives or a poor uplink change resolution mid-stream:
       # - "-ffmpeg-record"
+      # Optional local room-id signer (or set TIKREC_URL):
+      # - "-tikrec-url"
+      # - "http://127.0.0.1:3000"

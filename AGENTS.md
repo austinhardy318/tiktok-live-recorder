@@ -18,6 +18,7 @@ Project: **tiktok-live-recorder** — CLI/Docker tool that records TikTok live s
 | `src/check_updates.py` | Notify-only version check (never overwrites the install) |
 | `src/core/tiktok_recorder.py` | Modes (manual / automatic / followers) and download loop |
 | `src/core/tiktok_api.py` | TikTok/webcast room lookup, live check, stream URLs |
+| `src/core/chat_logger.py` | Optional live-comment log (`-chat-log`, TikTokLive extra) |
 | `src/http_utils/http_client.py` | HTTP sessions (curl_cffi for API, requests for streams) |
 | `src/utils/` | Args, config dataclass, logging, exceptions, enums, FFmpeg |
 | `src/upload/telegram.py` | Optional Telegram upload after convert |
@@ -40,7 +41,7 @@ Project: **tiktok-live-recorder** — CLI/Docker tool that records TikTok live s
 
 ## Configuration
 
-- User input: CLI (`-user`, `-url`, `-room_id`, `-mode`, `-output`, `-proxy`, `-ffmpeg-record`, `-audio-only`, `-skip-convert`, `-keep-flv`, …).
+- User input: CLI (`-user`, `-url`, `-room_id`, `-mode`, `-output`, `-proxy`, `-ffmpeg-record`, `-audio-only`, `-skip-convert`, `-keep-flv`, `-tikrec-url`, `-chat-log`, …).
 - Session cookies: `src/cookies.json` (key `sessionid_ss`). Mount a volume in Docker.
 - Telegram: `src/telegram.json` (`api_id`, `api_hash`, `chat_id`). Only used when `-telegram` is set.
 - Do not add a Flask-style Settings UI or load `.env` in recorder code.

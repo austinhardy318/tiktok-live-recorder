@@ -27,6 +27,7 @@ class TimeOut(IntEnum):
     FFMPEG_STOP = 20
     FFMPEG_POLL = 2
     WAF_RETRY = 30
+    CHAT_STOP = 10
 
 
 class StatusCode(IntEnum):
@@ -49,6 +50,13 @@ class TikTokApiQuery(Enum):
         return str(self.value)
 
     REGION = "CH"
+
+
+class ServiceUrl(Enum):
+    def __str__(self):
+        return str(self.value)
+
+    TIKREC = "https://tikrec.com"
 
 
 class Mode(IntEnum):
@@ -151,6 +159,7 @@ class Info(Enum):
         "Added -ffmpeg-path for custom FFmpeg binaries.",
         "Treat paused rooms as live; prefer origin FLV over only_audio.",
         "Added -audio-only, -skip-convert, -keep-flv, and Telegram start/end notify.",
+        "Added -tikrec-url and optional -chat-log.",
     ]
 
     VERSION = "7.7.1"

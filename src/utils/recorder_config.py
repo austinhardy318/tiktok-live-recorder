@@ -21,3 +21,5 @@ class RecorderConfig:
     audio_only: bool = False
     skip_convert: bool = False
     keep_flv: bool = False
+    tikrec_url: str | None = None
+    chat_log: bool = False

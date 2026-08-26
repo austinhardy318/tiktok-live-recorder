@@ -1,10 +1,17 @@
 import html
 import json
+import os
 import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from http_utils.http_client import HttpClient
-from utils.enums import StatusCode, TikTokApiId, TikTokApiQuery, TikTokError
+from utils.enums import (
+    ServiceUrl,
+    StatusCode,
+    TikTokApiId,
+    TikTokApiQuery,
+    TikTokError,
+)
 from utils.logger_manager import logger
 from utils.custom_exceptions import (
     UserLiveError,
@@ -15,16 +22,30 @@ from utils.custom_exceptions import (
 
 
 class TikTokAPI:
-    def __init__(self, proxy, cookies):
+    def __init__(self, proxy, cookies, tikrec_url: str | None = None):
         self.BASE_URL = "https://www.tiktok.com"
         self.WEBCAST_URL = "https://webcast.tiktok.com"
         self.EULER_API = "https://tiktok.eulerstream.com"
-        self.TIKREC_API = "https://tikrec.com"
+        self.TIKREC_API = self._normalize_tikrec_url(
+            tikrec_url or os.environ.get("TIKREC_URL")
+        )
 
         client = HttpClient(proxy, cookies)
         self.http_client = client.req
         self.http_client_public = client.req_public
         self._http_client_stream = client.req_stream
+
+    @staticmethod
+    def _normalize_tikrec_url(url: str | None) -> str:
+        """Return a slash-stripped http(s) tikrec base URL."""
+        raw = (url or "").strip() or str(ServiceUrl.TIKREC)
+        parts = urlsplit(raw)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise TikTokRecorderError(
+                "Invalid tikrec URL. Use an http(s) base such as https://tikrec.com."
+            )
+        path = parts.path.rstrip("/")
+        return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
     @staticmethod
     def _response_json(response, context: str = "TikTok"):

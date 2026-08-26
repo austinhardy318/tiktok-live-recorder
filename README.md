@@ -172,6 +172,8 @@ uv run python src/main.py [options]
 | `-audio-only` | Record audio only (`.m4a` via ffmpeg). Prefers TikTok `only_audio` stream URLs. |
 | `-skip-convert` | Keep the raw FLV dump and skip remux to MP4. |
 | `-keep-flv` | After a successful remux, keep the `_flv.mp4` dump as well as the `.mp4`. |
+| `-tikrec-url <URL>` | Room-id signing service base URL. Default: `https://tikrec.com` or `TIKREC_URL`. |
+| `-chat-log` | Write live comments to a `.txt` file next to the recording. Needs `uv sync --extra chat`. |
 | `-telegram` | Notify on start/end and upload when done. Requires `telegram.json` with `api_id`, `api_hash`, and `chat_id`. |
 | `-no-update-check` | Skip the startup version check (Docker entrypoint already passes this). |
 
@@ -188,6 +190,7 @@ uv run python src/main.py [options]
 | `COOKIES_PATH` | Path to `cookies.json` (key `sessionid_ss`). |
 | `TELEGRAM_CONFIG_PATH` | Path to `telegram.json`. |
 | `TELEGRAM_SESSION_PATH` | Telethon session file or directory. |
+| `TIKREC_URL` | Default room-id signing service if `-tikrec-url` is omitted. |
 
 Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 
@@ -197,6 +200,8 @@ Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 - [Group live / changing resolution](docs/GUIDE.md#group-live--changing-resolution)
 - [How to get room_id](docs/GUIDE.md#how-to-get-room_id)
 - [How to enable Telegram upload](docs/GUIDE.md#how-to-enable-upload-to-telegram)
+- [Custom tikrec signing URL](docs/GUIDE.md#custom-tikrec-signing-url)
+- [Chat log](docs/GUIDE.md#chat-log)
 - [Known issues](docs/known_issues.md)
 
 ## Contributing

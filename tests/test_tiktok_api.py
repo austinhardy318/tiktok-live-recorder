@@ -9,9 +9,10 @@ from core.tiktok_api import TikTokAPI  # noqa: E402
 from utils.custom_exceptions import (  # noqa: E402
     LiveNotFound,
     TikRecUnavailableError,
+    TikTokRecorderError,
     UserLiveError,
 )
-from utils.enums import TikTokApiId  # noqa: E402
+from utils.enums import ServiceUrl, TikTokApiId  # noqa: E402
 
 pytestmark = pytest.mark.integration
 
@@ -545,6 +546,41 @@ def test_get_room_and_user_301_without_username_is_country_block():
 
     with pytest.raises(UserLiveError, match="Captcha required"):
         api.get_room_and_user_from_url("https://www.tiktok.com/@elsa8064/video/1")
+
+
+@pytest.mark.unit
+def test_normalize_tikrec_url_strips_slash_and_rejects_bad_scheme():
+    assert TikTokAPI._normalize_tikrec_url(None) == str(ServiceUrl.TIKREC)
+    assert TikTokAPI._normalize_tikrec_url("http://127.0.0.1:3000/") == (
+        "http://127.0.0.1:3000"
+    )
+    with pytest.raises(TikTokRecorderError, match="Invalid tikrec URL"):
+        TikTokAPI._normalize_tikrec_url("ftp://tikrec.com")
+
+
+def test_tiktok_api_uses_custom_tikrec_url(monkeypatch):
+    class FakeClient:
+        def __init__(self, proxy, cookies):
+            self.req = object()
+            self.req_stream = object()
+            self.req_public = object()
+
+    monkeypatch.setattr("core.tiktok_api.HttpClient", FakeClient)
+    api = TikTokAPI(proxy=None, cookies={}, tikrec_url="http://127.0.0.1:3000/signer/")
+    assert api.TIKREC_API == "http://127.0.0.1:3000/signer"
+
+
+def test_tiktok_api_uses_tikrec_env(monkeypatch):
+    class FakeClient:
+        def __init__(self, proxy, cookies):
+            self.req = object()
+            self.req_stream = object()
+            self.req_public = object()
+
+    monkeypatch.setattr("core.tiktok_api.HttpClient", FakeClient)
+    monkeypatch.setenv("TIKREC_URL", "http://localhost:9")
+    api = TikTokAPI(proxy=None, cookies={})
+    assert api.TIKREC_API == "http://localhost:9"
 
 
 def test_tikrec_uses_public_client():

@@ -1,6 +1,8 @@
 import argparse
 import re
 
+from urllib.parse import urlsplit
+
 from utils.custom_exceptions import ArgsParseError
 from utils.enums import Mode, Regex
 
@@ -138,6 +140,27 @@ def parse_args():
     )
 
     parser.add_argument(
+        "-tikrec-url",
+        dest="tikrec_url",
+        help=(
+            "Base URL for the room-id signing service.\n"
+            "[Default: https://tikrec.com, or TIKREC_URL]"
+        ),
+        default=None,
+        action="store",
+    )
+
+    parser.add_argument(
+        "-chat-log",
+        dest="chat_log",
+        action="store_true",
+        help=(
+            "Write live comments to a .txt file next to the recording.\n"
+            "Requires the optional TikTokLive extra: uv sync --extra chat"
+        ),
+    )
+
+    parser.add_argument(
         "-no-update-check",
         dest="update_check",
         action="store_false",
@@ -203,6 +226,11 @@ def validate_and_parse_args():
             "Incorrect duration value. Must be one second or more "
             "(omit the flag for unlimited)."
         )
+
+    if args.tikrec_url:
+        parts = urlsplit(args.tikrec_url.strip())
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ArgsParseError("Incorrect tikrec-url. Use an http(s) URL.")
 
     if args.mode == "manual":
         mode = Mode.MANUAL

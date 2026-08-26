@@ -35,7 +35,11 @@ def sanitize_username(user: str | None) -> str:
 
 class TikTokRecorder:
     def __init__(self, config: RecorderConfig):
-        self.tiktok = TikTokAPI(proxy=config.proxy, cookies=config.cookies)
+        self.tiktok = TikTokAPI(
+            proxy=config.proxy,
+            cookies=config.cookies,
+            tikrec_url=config.tikrec_url,
+        )
 
         self.url = config.url
         self.user = config.user
@@ -50,6 +54,8 @@ class TikTokRecorder:
         self.audio_only = config.audio_only
         self.skip_convert = config.skip_convert
         self.keep_flv = config.keep_flv
+        self.chat_log = config.chat_log
+        self.cookies = config.cookies
         self.proxy = config.proxy
         self.use_telegram = config.use_telegram
         self._stop = Event()
@@ -300,15 +306,38 @@ class TikTokRecorder:
     def _uses_ffmpeg(self) -> bool:
         return self.ffmpeg_record or self.audio_only
 
-    def _build_output_path(self, user: str, *, flv_dump: bool = True) -> str:
+    def _maybe_start_chat_logger(self, user: str, stamp: str):
+        if not self.chat_log:
+            return None
+        from core.chat_logger import ChatLogger
+
+        path = self._build_output_path(user, stamp=stamp, suffix=".txt")
+        logger_thread = ChatLogger(
+            user,
+            path,
+            cookies=self.cookies,
+            proxy=self.proxy,
+        )
+        logger_thread.start()
+        return logger_thread
+
+    def _build_output_path(
+        self,
+        user: str,
+        *,
+        flv_dump: bool = True,
+        stamp: str | None = None,
+        suffix: str | None = None,
+    ) -> str:
         safe_user = sanitize_username(user)
-        stamp = time.strftime("%Y.%m.%d_%H-%M-%S", time.localtime())
-        if self.audio_only:
-            suffix = ".m4a"
-        elif flv_dump:
-            suffix = "_flv.mp4"
-        else:
-            suffix = ".mp4"
+        stamp = stamp or time.strftime("%Y.%m.%d_%H-%M-%S", time.localtime())
+        if suffix is None:
+            if self.audio_only:
+                suffix = ".m4a"
+            elif flv_dump:
+                suffix = "_flv.mp4"
+            else:
+                suffix = ".mp4"
         filename = f"TK_{safe_user}_{stamp}{suffix}"
         if not self.output:
             return filename
@@ -344,8 +373,10 @@ class TikTokRecorder:
         if interrupted:
             raise KeyboardInterrupt
 
-    def _record_with_ffmpeg(self, user, room_id, live_urls: list[str]) -> None:
-        output = self._build_output_path(user, flv_dump=False)
+    def _record_with_ffmpeg(
+        self, user, room_id, live_urls: list[str], stamp: str | None = None
+    ) -> None:
+        output = self._build_output_path(user, flv_dump=False, stamp=stamp)
         recording_started = time.time()
         interrupted = False
         completed = False
@@ -423,12 +454,20 @@ class TikTokRecorder:
             raise LiveNotFound(TikTokError.RETRIEVE_LIVE_URL)
 
         self._notify(f"@{sanitize_username(user)} is live. Recording started.")
+        stamp = time.strftime("%Y.%m.%d_%H-%M-%S", time.localtime())
+        chat = self._maybe_start_chat_logger(user, stamp)
+        try:
+            self._record_session(user, room_id, live_urls, stamp)
+        finally:
+            if chat:
+                chat.stop()
 
+    def _record_session(self, user, room_id, live_urls: list[str], stamp: str) -> None:
         if self._uses_ffmpeg():
-            self._record_with_ffmpeg(user, room_id, live_urls)
+            self._record_with_ffmpeg(user, room_id, live_urls, stamp=stamp)
             return
 
-        output = self._build_output_path(user)
+        output = self._build_output_path(user, stamp=stamp)
 
         min_stream_bytes = 4096
         recording_started = time.time()

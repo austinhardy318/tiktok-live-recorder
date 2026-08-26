@@ -259,6 +259,41 @@ def test_audio_and_convert_flags(monkeypatch):
     assert mode == Mode.MANUAL
 
 
+def test_tikrec_url_and_chat_log_flags(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "tiktok-live-recorder",
+            "-user",
+            "test",
+            "-tikrec-url",
+            "http://127.0.0.1:3000",
+            "-chat-log",
+        ],
+    )
+    args, mode = validate_and_parse_args()
+    assert args.tikrec_url == "http://127.0.0.1:3000"
+    assert args.chat_log is True
+    assert mode == Mode.MANUAL
+
+
+def test_tikrec_url_rejects_non_http(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "tiktok-live-recorder",
+            "-user",
+            "test",
+            "-tikrec-url",
+            "ftp://tikrec.com",
+        ],
+    )
+    with pytest.raises(ArgsParseError, match="Incorrect tikrec-url"):
+        validate_and_parse_args()
+
+
 def test_automatic_interval_less_than_one(monkeypatch):
     monkeypatch.setattr(
         sys,

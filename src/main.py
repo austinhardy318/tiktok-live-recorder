@@ -54,6 +54,8 @@ def _build_config(args, mode, cookies, user=None):
         audio_only=args.audio_only,
         skip_convert=args.skip_convert,
         keep_flv=args.keep_flv,
+        tikrec_url=args.tikrec_url,
+        chat_log=args.chat_log,
     )
 
 

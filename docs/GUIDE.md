@@ -35,6 +35,20 @@ Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 
 
 `-audio-only` already skips remux. `-skip-convert` and `-keep-flv` apply to the default byte-dump path.
 
+### Custom tikrec signing URL
+
+Room IDs are signed through `https://tikrec.com` by default. If you run a local drop-in signer, point at it with `-tikrec-url http://127.0.0.1:3000` or `TIKREC_URL`. The value must be `http` or `https`. Trailing slashes are stripped. TikTok session cookies are not sent to this host.
+
+### Chat log
+
+`-chat-log` writes comments to `TK_<user>_<stamp>.txt` beside the recording (same timestamp). Off by default. Install the optional extra first:
+
+```bash
+uv sync --extra chat
+```
+
+Chat logging failures are logged and do not stop the recording after the session has started. A missing TikTokLive install fails before recording begins.
+
 <br />
 
 ### How To Get Room_ID

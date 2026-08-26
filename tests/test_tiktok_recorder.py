@@ -578,3 +578,57 @@ def test_start_recording_audio_only_uses_ffmpeg(tmp_path, monkeypatch):
     assert recorded["kwargs"]["audio_only"] is True
     assert Path(recorded["output"]).suffix == ".m4a"
     assert convert_calls == []
+
+
+def test_start_recording_chat_log_starts_and_stops(tmp_path, monkeypatch):
+    recorder = TikTokRecorder(
+        RecorderConfig(
+            mode=Mode.MANUAL,
+            user="creator",
+            output=str(tmp_path),
+            chat_log=True,
+        )
+    )
+    events = []
+
+    class FakeChat:
+        def __init__(self, user, path, **kwargs):
+            self.user = user
+            self.path = path
+            events.append(("init", user, path))
+
+        def start(self):
+            events.append(("start",))
+
+        def stop(self):
+            events.append(("stop",))
+
+    class LiveAPI:
+        def __init__(self):
+            self.alive_checks = 0
+
+        def get_live_url_candidates(self, room_id, user=None, audio_only=False):
+            return ["https://cdn/live.flv"]
+
+        def is_room_alive(self, room_id):
+            self.alive_checks += 1
+            return self.alive_checks == 1
+
+        def download_live_stream(self, live_url):
+            yield b"x" * 5000
+
+    monkeypatch.setattr("core.chat_logger.ChatLogger", FakeChat)
+    monkeypatch.setattr(
+        "utils.video_management.VideoManagement.convert_flv_to_mp4",
+        lambda *args, **kwargs: None,
+    )
+    recorder.tiktok = LiveAPI()
+    recorder.start_recording("creator", "123")
+
+    assert [item[0] for item in events] == ["init", "start", "stop"]
+    chat_path = Path(events[0][2])
+    assert chat_path.parent == tmp_path.resolve()
+    assert chat_path.suffix == ".txt"
+    dumps = list(tmp_path.glob("TK_creator_*_flv.mp4"))
+    assert dumps
+    assert dumps[0].stem.replace("_flv", "") == chat_path.stem

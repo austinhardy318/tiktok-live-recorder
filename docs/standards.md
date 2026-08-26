@@ -9,6 +9,7 @@ Python CLI and Docker recorder — not a Flask/React app.
 |------|------|
 | `src/core/tiktok_api.py` | TikTok HTTP, room IDs, live checks, stream URLs |
 | `src/core/tiktok_recorder.py` | Modes, download loop, convert |
+| `src/core/chat_logger.py` | Optional live-comment file (`-chat-log`) |
 | `src/http_utils/http_client.py` | Sessions, headers, proxy |
 | `src/utils/` | CLI, `RecorderConfig`, logging, domain errors, FFmpeg |
 | `src/upload/telegram.py` | Optional start/end notify and upload after convert |
