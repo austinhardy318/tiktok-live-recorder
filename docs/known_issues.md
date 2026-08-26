@@ -5,7 +5,7 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
 ## Docker restart loop when the user is offline
 
 - **Symptom:** Container reprints the banner and a `UserLiveError` traceback every
-  few seconds. Example: `@elsa8064` with a room ID but no live stream.
+  few seconds. Example: `@username` with a room ID but no live stream.
 - **Root cause:** Default mode is `manual`, which exits when the room is not
   alive. `restart: unless-stopped` relaunches on any exit, including 0.
 - **Fix:** Use `MODE=automatic` (see `docker-compose.yml`). Offline is
@@ -54,7 +54,7 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
 - **Root cause:** `start_recording` swallowed KeyboardInterrupt and never set
   `_stop`. Automatic slept with `time.sleep`.
 - **Fix:** Interrupt sets `_stop` and re-raises after convert. Mode loops use
-  `_stop.wait`. Compose example `stop_grace_period` is 2m.
+  `_stop.wait`. `docker-compose.yml` `stop_grace_period` is 2m.
 - **Status:** Resolved.
 
 ## Watch died on HTML / non-JSON webcast bodies
@@ -83,8 +83,8 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
   streamer joins a group live or their connection drops.
 - **Root cause:** The default path dumps FLV bytes and remuxes with `-c copy`,
   which cannot absorb a mid-file SPS / resolution change.
-- **Fix:** Opt in with `-ffmpeg-record` (ffmpeg pulls the URL and transcodes
-  to 1920×1080). Default dump path is unchanged.
+- **Fix:** Opt in with `-ffmpeg-record` / `FFMPEG_RECORD=true` (ffmpeg pulls
+  the URL and transcodes to 1920×1080). Default dump path is unchanged.
 - **Status:** Optional workaround.
 
 ## Paused live treated as offline

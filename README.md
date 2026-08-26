@@ -6,7 +6,7 @@ CLI and Docker tool that records TikTok live streams.
 
 [![Licence](https://img.shields.io/github/license/Ileriayo/markdown-badges?style=for-the-badge)](./LICENSE)
 
-Fork of [Michele0303/tiktok-live-recorder](https://github.com/Michele0303/tiktok-live-recorder) with reliability fixes, scoped cookies, and optional ffmpeg live capture.
+Fork of [Michele0303/tiktok-live-recorder](https://github.com/Michele0303/tiktok-live-recorder) with reliability fixes, Docker env/compose config, and optional ffmpeg live capture.
 
 </div>
 
@@ -99,8 +99,6 @@ Images are published to GitHub Container Registry on push (`latest` on `main`, p
 
 `ghcr.io/austinhardy318/tiktok-live-recorder`
 
-If the package is private after the first build, set it to public under the repo **Packages** tab (or `docker login ghcr.io`).
-
 ```bash
 docker pull ghcr.io/austinhardy318/tiktok-live-recorder:latest
 ```
@@ -138,15 +136,34 @@ docker run \
 
 CLI flags still work and override env vars. The image defaults `OUTPUT` to `/output`.
 
-See [`docker-compose.yml`](docker-compose.yml). Set `TIKTOK_USER` (and any other options) in the `environment:` block. Manual mode exits when the user is offline — a restart policy will loop. Automatic mode waits and retries.
+### Docker Compose
+
+1. Copy the cookie template and add your `sessionid_ss` value (do not commit the filled file):
+
+   ```bash
+   cp src/cookies.json cookies.json
+   ```
+
+2. Set `TIKTOK_USER` (and any other options) in [`docker-compose.yml`](docker-compose.yml).
+3. Start a watch (`MODE` is already `automatic`):
+
+   ```bash
+   docker compose up -d
+   ```
+
+Manual mode exits when the user is offline — a restart policy will loop. Automatic mode waits and retries.
 
 The image runs as uid 1000. Compose sets `user: "${UID:-1000}:${GID:-1000}"` and `stop_grace_period: 2m` so a compose stop can finish the current file.
 
 **Cookies:** mount `./cookies.json` at `/app/cookies.json`, or set `COOKIES_PATH`. The JSON key is `sessionid_ss` (see [GUIDE](docs/GUIDE.md#how-to-set-cookies)).
 
-**Telegram:** set `TELEGRAM=true` and `TELEGRAM_CONFIG_PATH` if `telegram.json` is not at `/app/telegram.json`. `chat_id` is required. Complete Telethon login once on a TTY, then mount the `*.session` file or set `TELEGRAM_SESSION_PATH`. Docker cannot do first-run login.
+**Telegram:** set `TELEGRAM=true`, uncomment the `telegram.json` and `*.session` volume lines, and set `TELEGRAM_CONFIG_PATH` if the file is not at `/app/telegram.json`. `chat_id` is required. Complete Telethon login once on a TTY. Docker cannot do first-run login.
 
 **Group lives / resolution changes:** set `FFMPEG_RECORD=true` so ffmpeg transcodes to 1920×1080 instead of dumping FLV bytes. Uses more CPU.
+
+**Chat log:** set `CHAT_LOG=true`. The GHCR image includes TikTokLive. A local CLI install still needs `uv sync --extra chat`.
+
+The startup version check compares against [upstream releases](https://github.com/Michele0303/tiktok-live-recorder/releases). The Docker entrypoint skips it (`-no-update-check`).
 
 ## Command-Line Usage
 
@@ -215,6 +232,7 @@ Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 ## Guide
 
 - [How to set cookies](docs/GUIDE.md#how-to-set-cookies)
+- [Docker Compose](docs/GUIDE.md#docker-compose)
 - [Group live / changing resolution](docs/GUIDE.md#group-live--changing-resolution)
 - [How to get room_id](docs/GUIDE.md#how-to-get-room_id)
 - [How to enable Telegram upload](docs/GUIDE.md#how-to-enable-upload-to-telegram)

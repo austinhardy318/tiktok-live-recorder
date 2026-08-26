@@ -32,7 +32,7 @@ Project: **tiktok-live-recorder** — CLI/Docker tool that records TikTok live s
 | Area | Rule |
 |------|------|
 | Errors | Domain classes in `utils/custom_exceptions.py` (`UserLiveError`, `LiveNotFound`, …). Do not raise bare `ValueError` for expected live-status failures. |
-| Config | CLI flags → `RecorderConfig`. Constants/messages in `utils/enums.py`. |
+| Config | CLI flags or matching env vars → `RecorderConfig`. Constants/messages in `utils/enums.py`. |
 | Secrets | `cookies.json` / `telegram.json` only — never commit real session values. Prefer env/path overrides over baking secrets into the image. |
 | Output paths | Sanitize `user` before building filenames; create `-output` if missing. |
 | Docker | Long-running watches use `MODE=automatic`. Manual mode exiting offline plus `restart: unless-stopped` is a crash loop. |
@@ -65,8 +65,8 @@ Project: **tiktok-live-recorder** — CLI/Docker tool that records TikTok live s
 
 1. API / parsing changes in `TikTokAPI` (or `HttpClient`).
 2. Mode / download / shutdown changes in `TikTokRecorder`.
-3. New CLI flags in `args_handler.py` + `RecorderConfig`.
-4. Tests for the new seam; docs if the operator command changes.
+3. New CLI flags and matching env vars in `args_handler.py` + `RecorderConfig`.
+4. Tests for the new seam; docs if the operator command or Compose env changes.
 
 ## Project subagents (`.cursor/agents/`)
 
