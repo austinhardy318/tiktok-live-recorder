@@ -34,11 +34,11 @@ services:
       # Extras
       # CHAT_LOG: "true"                # comments .txt next to the video
       # TELEGRAM: "true"                # start/end notify + upload
-      # COOKIES_PATH: /app/cookies.json
+      # COOKIES_PATH: /app/cookies.json   # optional; followers / restricted lives
       # TELEGRAM_CONFIG_PATH: /app/telegram.json
       # TELEGRAM_SESSION_PATH: /app/tiktok_live_recorder_session
     volumes:
       - ./output:/output
-      - ./cookies.json:/app/cookies.json:ro   # key: sessionid_ss
+      # - ./cookies.json:/app/cookies.json:ro   # optional; key: sessionid_ss
       # - ./telegram.json:/app/telegram.json:ro
       # - ./tiktok_live_recorder_session.session:/app/tiktok_live_recorder_session.session

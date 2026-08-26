@@ -20,16 +20,28 @@ def _config_path(env_var: str, filename: str) -> Path:
     return Path(__file__).resolve().parent.parent / filename
 
 
-def _load_json_config(env_var: str, filename: str, label: str) -> dict:
+def _load_json_config(
+    env_var: str, filename: str, label: str, *, required: bool = True
+) -> dict:
     config_path = _config_path(env_var, filename)
     try:
         with open(config_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError as exc:
+        if not required:
+            return {}
         raise TikTokRecorderError(
             f"{label} file not found: {config_path}. "
             f"Set {env_var} or place {filename} next to the app."
         ) from exc
+    except (IsADirectoryError, PermissionError) as exc:
+        if config_path.is_dir():
+            raise TikTokRecorderError(
+                f"{label} path is a directory: {config_path}. "
+                "Docker creates that directory when the host file is missing. "
+                "Remove the volume or add a real JSON file."
+            ) from exc
+        raise
     except json.JSONDecodeError as exc:
         raise TikTokRecorderError(
             f"{label} file is not valid JSON: {config_path}"
@@ -40,8 +52,8 @@ def _load_json_config(env_var: str, filename: str, label: str) -> dict:
 
 
 def read_cookies():
-    """Loads cookies.json (or COOKIES_PATH)."""
-    return _load_json_config("COOKIES_PATH", "cookies.json", "Cookies")
+    """Loads cookies.json (or COOKIES_PATH). Missing file means no session."""
+    return _load_json_config("COOKIES_PATH", "cookies.json", "Cookies", required=False)
 
 
 def read_telegram_config():

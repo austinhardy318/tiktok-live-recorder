@@ -36,6 +36,20 @@ def test_scoped_cookies_stay_on_tiktok_hosts():
     assert "sessionid_ss=secret" in (webcast.headers.get("Cookie") or "")
 
 
+def test_scoped_cookies_skip_empty_values():
+    session = requests.Session()
+    apply_scoped_cookies(
+        session.cookies, {"sessionid_ss": "", "tt-target-idc": "useast2a"}
+    )
+
+    tiktok = session.prepare_request(
+        requests.Request("GET", "https://www.tiktok.com/@user/live")
+    )
+    cookie = tiktok.headers.get("Cookie") or ""
+    assert "sessionid_ss" not in cookie
+    assert "tt-target-idc=useast2a" in cookie
+
+
 def test_redact_proxy_url_strips_userinfo():
     assert redact_proxy_url("http://user:pass@proxy.example:8080") == (
         "http://proxy.example:8080"

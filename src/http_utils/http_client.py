@@ -34,7 +34,7 @@ def apply_scoped_cookies(jar, cookies: dict | None) -> None:
     if not cookies:
         return
     for name, value in cookies.items():
-        if value is None:
+        if not value:
             continue
         cookie = Cookie(
             version=0,

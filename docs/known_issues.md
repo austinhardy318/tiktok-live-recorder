@@ -13,6 +13,20 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
 - **Status:** Resolved in code; operators still need automatic mode for a
   long-running watch.
 
+## Cookies file required at startup
+
+- **Symptom:** Docker or CLI exits immediately with
+  `Cookies file not found: /app/cookies.json` (or `src/cookies.json`).
+- **Root cause:** The image excludes `cookies.json` (`.dockerignore`) so secrets
+  are not baked in. `read_cookies()` treated a missing file as fatal. Compose
+  also mounted `./cookies.json` by default; a missing host file becomes a
+  directory and still fails.
+- **Fix:** A missing cookies file is optional (empty session). Cookies are
+  only needed for followers mode, restricted lives, or some regions. The
+  Compose volume is commented out. A path that is a directory still errors
+  with a Docker-specific hint.
+- **Status:** Resolved.
+
 ## GUIDE cookie name
 
 - **Symptom:** Cookies appear set but private / restricted lives still fail.
