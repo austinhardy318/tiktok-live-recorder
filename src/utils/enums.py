@@ -5,7 +5,7 @@ class Regex(Enum):
     def __str__(self):
         return str(self.value)
 
-    IS_TIKTOK_LIVE = r".*www\.tiktok\.com.*|.*vm\.tiktok\.com.*"
+    IS_TIKTOK_LIVE = r"^https?://((www|vm)\.)?tiktok\.com/"
 
 
 class TimeOut(IntEnum):
@@ -19,12 +19,34 @@ class TimeOut(IntEnum):
     ONE_MINUTE = 60
     AUTOMATIC_MODE = 5
     CONNECTION_CLOSED = 2
+    HTTP_CONNECT = 15
+    HTTP_READ = 30
+    STREAM_READ = 120
+    FOLLOWER_JOIN = 90
+    NETWORK_RETRY = 2
+    FFMPEG_STOP = 20
+    FFMPEG_POLL = 2
 
 
 class StatusCode(IntEnum):
     OK = 200
     REDIRECT = 302
     MOVED = 301
+
+
+class TikTokApiId(IntEnum):
+    """Identifiers used in TikTok webcast / web API query strings."""
+
+    AID = 1988
+    WAF_RESTRICTED = 4003110
+    LIVE_ROOM_STATUS = 2
+
+
+class TikTokApiQuery(Enum):
+    def __str__(self):
+        return str(self.value)
+
+    REGION = "CH"
 
 
 class Mode(IntEnum):

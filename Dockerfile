@@ -40,6 +40,11 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app /app
 
-RUN chmod +x /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh \
+    && useradd --system --uid 1000 --create-home --home-dir /home/recorder recorder \
+    && mkdir -p /output \
+    && chown -R recorder:recorder /app /output /home/recorder
+
+USER recorder
 
 ENTRYPOINT ["/app/entrypoint.sh"]

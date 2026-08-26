@@ -1,6 +1,6 @@
-import subprocess
 import platform
-from subprocess import SubprocessError
+import subprocess
+import sys
 
 from .logger_manager import logger
 
@@ -77,18 +77,6 @@ def check_ffmpeg_library():
         return False
 
 
-def check_argparse_library():
-    try:
-        import argparse
-
-        _ = argparse  # to avoid linting issues
-
-        return True
-    except ModuleNotFoundError:
-        logger.error("argparse library is not installed")
-        return False
-
-
 def check_curl_cffi_library():
     try:
         from .utils import is_termux
@@ -130,37 +118,20 @@ def check_telethon_library():
         return False
 
 
-def install_requirements():
-    try:
-        print()
-        logger.error("Installing requirements...\n")
-
-        subprocess.run(
-            ["uv", "sync", "--no-dev"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.STDOUT,
-            check=True,
-        )
-        logger.info("Requirements installed successfully\n")
-    except SubprocessError as e:
-        logger.error(f"Error: {e}")
-        exit(1)
-
-
 def check_and_install_dependencies():
-    logger.info("Checking and Installing dependencies...")
+    logger.info("Checking dependencies...")
 
     dependencies = [
         check_distro_library(),
         check_ffmpeg_library(),
-        check_argparse_library(),
         check_curl_cffi_library(),
         check_requests_library(),
         check_telethon_library(),
     ]
 
     if False in dependencies:
-        install_requirements()
+        logger.error("Missing Python packages. Install with: uv sync")
+        sys.exit(1)
 
 
 def check_ffmpeg(ffmpeg_path="ffmpeg"):
