@@ -98,7 +98,7 @@ None open.
 | C-035 | Resolved | `-duration` timer resets on every CDN reconnect (`start_time` inside the loop) | `tiktok_recorder.py` |
 | C-036 | Resolved | HLS / m3u8 candidates are written as raw FLV bytes | `tiktok_api.py` |
 | C-037 | Resolved | No timeout on TikTok or stream GET (only proxy probe and update check) | `http_client.py` |
-| C-038 | Resolved | Image runs as root; no `.dockerignore` for cookies; compose stop grace is 10s | `Dockerfile`; `docker-compose.example.yml` |
+| C-038 | Resolved | Image runs as root; no `.dockerignore` for cookies; compose stop grace is 10s | `Dockerfile`; `docker-compose.yml` |
 | C-039 | Resolved | Telegram: `chat_id` not required; one Telethon session on many threads; Docker first-run auth is interactive | `utils.py`; `telegram.py` |
 | C-040 | Resolved | Proxy URL (with credentials) and `str(ex)` (often the request URL) can land in logs | `http_client.py`; `tiktok_recorder.py` |
 | C-041 | Resolved | Followers setup errors (`TikTokRecorderError` for empty list / HTTP failure) are not caught by the outer loop | `tiktok_api.py`; `tiktok_recorder.py` |

@@ -9,6 +9,32 @@ from utils.enums import Mode
 
 pytestmark = pytest.mark.unit
 
+_RECORDER_ENV = (
+    "TIKTOK_USER",
+    "TIKTOK_URL",
+    "TIKTOK_ROOM_ID",
+    "MODE",
+    "AUTOMATIC_INTERVAL",
+    "OUTPUT",
+    "DURATION",
+    "PROXY",
+    "BITRATE",
+    "FFMPEG_PATH",
+    "FFMPEG_RECORD",
+    "AUDIO_ONLY",
+    "SKIP_CONVERT",
+    "KEEP_FLV",
+    "TIKREC_URL",
+    "CHAT_LOG",
+    "TELEGRAM",
+)
+
+
+@pytest.fixture(autouse=True)
+def clear_recorder_env(monkeypatch):
+    for name in _RECORDER_ENV:
+        monkeypatch.delenv(name, raising=False)
+
 
 def test_manual_mode_valid_with_user(monkeypatch):
     monkeypatch.setattr(
@@ -312,4 +338,41 @@ def test_automatic_interval_less_than_one(monkeypatch):
         ArgsParseError,
         match="Incorrect automatic_interval value. Must be one minute or more.",
     ):
+        validate_and_parse_args()
+
+
+def test_env_vars_fill_when_flags_omitted(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["tiktok-live-recorder"])
+    monkeypatch.setenv("TIKTOK_USER", "elsa8064")
+    monkeypatch.setenv("MODE", "automatic")
+    monkeypatch.setenv("AUTOMATIC_INTERVAL", "7")
+    monkeypatch.setenv("OUTPUT", "/output")
+    monkeypatch.setenv("FFMPEG_RECORD", "true")
+    monkeypatch.setenv("TELEGRAM", "1")
+    args, mode = validate_and_parse_args()
+    assert args.user == "elsa8064"
+    assert args.output == "/output"
+    assert args.automatic_interval == 7
+    assert args.ffmpeg_record is True
+    assert args.telegram is True
+    assert mode == Mode.AUTOMATIC
+
+
+def test_cli_flags_override_env(monkeypatch):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["tiktok-live-recorder", "-user", "cliuser", "-mode", "manual"],
+    )
+    monkeypatch.setenv("TIKTOK_USER", "envuser")
+    monkeypatch.setenv("MODE", "automatic")
+    args, mode = validate_and_parse_args()
+    assert args.user == "cliuser"
+    assert mode == Mode.MANUAL
+
+
+def test_env_automatic_interval_rejects_non_integer(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["tiktok-live-recorder", "-user", "test"])
+    monkeypatch.setenv("AUTOMATIC_INTERVAL", "five")
+    with pytest.raises(ArgsParseError, match="AUTOMATIC_INTERVAL"):
         validate_and_parse_args()

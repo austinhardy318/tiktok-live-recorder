@@ -8,7 +8,7 @@ Add or update an entry when fixing a bug (symptom, root cause, fix).
   few seconds. Example: `@elsa8064` with a room ID but no live stream.
 - **Root cause:** Default mode is `manual`, which exits when the room is not
   alive. `restart: unless-stopped` relaunches on any exit, including 0.
-- **Fix:** Use `-mode automatic` (see `docker-compose.example.yml`). Offline is
+- **Fix:** Use `MODE=automatic` (see `docker-compose.yml`). Offline is
   now logged without a traceback. Unexpected errors exit 1.
 - **Status:** Resolved in code; operators still need automatic mode for a
   long-running watch.

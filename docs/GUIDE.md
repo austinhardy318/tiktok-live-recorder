@@ -17,6 +17,8 @@
 
 The JSON key is `sessionid_ss`. In Docker, mount the file at `/app/cookies.json` (e.g. `-v ./cookies.json:/app/cookies.json:ro`), or set `COOKIES_PATH` to a custom path. Telegram config supports `TELEGRAM_CONFIG_PATH` the same way. Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
 
+Compose sets operator options in `docker-compose.yml` (`TIKTOK_USER`, `MODE`, `FFMPEG_RECORD`, …). CLI flags override those env vars. The app does not load `.env` itself.
+
 ### Group live / changing resolution
 
 The default recorder writes FLV bytes and remuxes with `-c copy`. When a streamer joins a group live or their uplink drops, TikTok often changes resolution mid-file and that remux looks broken.
@@ -26,6 +28,8 @@ Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 
 ```bash
 -user USERNAME -mode automatic -output /output -ffmpeg-record
 ```
+
+In Docker, set `FFMPEG_RECORD=true` instead.
 
 ### Audio only and convert options
 

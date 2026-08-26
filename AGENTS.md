@@ -35,16 +35,16 @@ Project: **tiktok-live-recorder** — CLI/Docker tool that records TikTok live s
 | Config | CLI flags → `RecorderConfig`. Constants/messages in `utils/enums.py`. |
 | Secrets | `cookies.json` / `telegram.json` only — never commit real session values. Prefer env/path overrides over baking secrets into the image. |
 | Output paths | Sanitize `user` before building filenames; create `-output` if missing. |
-| Docker | Long-running watches use `-mode automatic`. Manual mode exiting offline plus `restart: unless-stopped` is a crash loop. |
+| Docker | Long-running watches use `MODE=automatic`. Manual mode exiting offline plus `restart: unless-stopped` is a crash loop. |
 | HTTP | Close streamed responses. Apply proxy to the client that actually downloads. Scope cookies to `.tiktok.com`; do not send them to tikrec/Euler. Default timeouts on both sessions. |
 | Module splits | Nameable domain seams only — never `part1` / line-count splits. |
 
 ## Configuration
 
-- User input: CLI (`-user`, `-url`, `-room_id`, `-mode`, `-output`, `-proxy`, `-ffmpeg-record`, `-audio-only`, `-skip-convert`, `-keep-flv`, `-tikrec-url`, `-chat-log`, …).
+- User input: CLI flags, or the matching environment variables (`TIKTOK_USER`, `MODE`, `OUTPUT`, `FFMPEG_RECORD`, …). CLI wins when both are set.
 - Session cookies: `src/cookies.json` (key `sessionid_ss`). Mount a volume in Docker.
-- Telegram: `src/telegram.json` (`api_id`, `api_hash`, `chat_id`). Only used when `-telegram` is set.
-- Do not add a Flask-style Settings UI or load `.env` in recorder code.
+- Telegram: `src/telegram.json` (`api_id`, `api_hash`, `chat_id`). Only used when `-telegram` / `TELEGRAM` is set.
+- Do not add a Flask-style Settings UI or load `.env` in recorder code. Compose sets env in `docker-compose.yml`; the app only reads `os.environ`.
 
 ## Git Workflow (agents)
 

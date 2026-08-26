@@ -1,10 +1,66 @@
 import argparse
+import os
 import re
-
 from urllib.parse import urlsplit
 
 from utils.custom_exceptions import ArgsParseError
 from utils.enums import Mode, Regex
+
+_ENV_TRUE = {"1", "true", "yes", "on"}
+
+
+def env_str(name: str) -> str | None:
+    """Return a stripped environment value, or None if unset/blank."""
+    value = os.environ.get(name)
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+def env_bool(name: str) -> bool:
+    """True when the variable is 1/true/yes/on (case-insensitive)."""
+    value = os.environ.get(name)
+    if value is None:
+        return False
+    return value.strip().lower() in _ENV_TRUE
+
+
+def env_int(name: str) -> int | None:
+    """Parse an integer environment value, or None if unset/blank."""
+    value = env_str(name)
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ArgsParseError(f"Incorrect {name} value. Must be an integer.") from exc
+
+
+def apply_env_defaults(args):
+    """Fill unset CLI fields from environment variables. CLI wins when set."""
+    args.user = args.user or env_str("TIKTOK_USER")
+    args.url = args.url or env_str("TIKTOK_URL")
+    args.room_id = args.room_id or env_str("TIKTOK_ROOM_ID")
+    args.mode = args.mode or env_str("MODE") or "manual"
+    if args.automatic_interval is None:
+        args.automatic_interval = env_int("AUTOMATIC_INTERVAL")
+    if args.automatic_interval is None:
+        args.automatic_interval = 5
+    args.proxy = args.proxy or env_str("PROXY")
+    args.output = args.output or env_str("OUTPUT")
+    if args.duration is None:
+        args.duration = env_int("DURATION")
+    args.bitrate = args.bitrate or env_str("BITRATE")
+    args.ffmpeg_path = args.ffmpeg_path or env_str("FFMPEG_PATH")
+    args.tikrec_url = args.tikrec_url or env_str("TIKREC_URL")
+    args.telegram = args.telegram or env_bool("TELEGRAM")
+    args.ffmpeg_record = args.ffmpeg_record or env_bool("FFMPEG_RECORD")
+    args.audio_only = args.audio_only or env_bool("AUDIO_ONLY")
+    args.skip_convert = args.skip_convert or env_bool("SKIP_CONVERT")
+    args.keep_flv = args.keep_flv or env_bool("KEEP_FLV")
+    args.chat_log = args.chat_log or env_bool("CHAT_LOG")
+    return args
 
 
 def parse_args():
@@ -46,7 +102,7 @@ def parse_args():
             "[automatic] => Automatic live recording when the user is live.\n"
             "[followers] => Automatic live recording of followed users."
         ),
-        default="manual",
+        default=None,
         action="store",
     )
 
@@ -55,7 +111,7 @@ def parse_args():
         dest="automatic_interval",
         help="Sets the interval in minutes to check if the user is live in automatic mode. [Default: 5]",
         type=int,
-        default=5,
+        default=None,
         action="store",
     )
 
@@ -176,7 +232,7 @@ def parse_args():
 
 
 def validate_and_parse_args():
-    args = parse_args()
+    args = apply_env_defaults(parse_args())
 
     if not args.mode:
         raise ArgsParseError(

@@ -37,16 +37,17 @@ bare `ValueError` for "user is not live" and then parse the message upstream.
 
 ## Config and secrets
 
-- Operator input is CLI flags → `RecorderConfig`.
+- Operator input is CLI flags or matching env vars (`TIKTOK_USER`, `MODE`, …)
+  → `RecorderConfig`. CLI wins. Do not load `.env` in Python.
 - `src/cookies.json` uses `sessionid_ss`. `src/telegram.json` holds Telegram API
   credentials. Empty templates may be committed; filled values must not.
 - Docker: mount those files. Do not bake session cookies into the image.
 
 ## Docker
 
-Long-running watches need `-mode automatic`. Manual mode exits when the user is
-offline. Combined with `restart: unless-stopped`, that is a restart loop — even
-if the process exits 0.
+Long-running watches need `MODE=automatic` (or `-mode automatic`). Manual mode
+exits when the user is offline. Combined with `restart: unless-stopped`, that
+is a restart loop — even if the process exits 0.
 
 Handle SIGTERM so `docker compose stop` can finish the current file.
 
