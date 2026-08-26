@@ -7,13 +7,25 @@
 
 ![image](https://github.com/user-attachments/assets/7a7cb64b-41fe-49ed-9d85-bc00d451b9ef)
 
-4) **Copy** the **value** of session_ss.
+4) **Copy** the **value** of `sessionid_ss`.
 
 ![image](https://github.com/user-attachments/assets/dccd9b11-6efc-4cb9-8003-599a4fcc8957)
 
 5) **Paste** this **value** into the cookies.json file.
 
 ![image](https://github.com/user-attachments/assets/5cd23e80-bfb0-45d4-9141-601807dc027b)
+
+The JSON key is `sessionid_ss`. In Docker, mount the file at `/app/cookies.json` (e.g. `-v ./cookies.json:/app/cookies.json:ro`), or set `COOKIES_PATH` to a custom path. Telegram config supports `TELEGRAM_CONFIG_PATH` the same way. Session cookies are scoped to `.tiktok.com` and are not sent to tikrec or Euler.
+
+### Group live / changing resolution
+
+The default recorder writes FLV bytes and remuxes with `-c copy`. When a streamer joins a group live or their uplink drops, TikTok often changes resolution mid-file and that remux looks broken.
+
+Add `-ffmpeg-record` to pull the stream through ffmpeg and transcode to a fixed 1920×1080 canvas. This uses more CPU. Optional `-bitrate 2M` sets the video bitrate; otherwise CRF 23 is used.
+
+```bash
+-user USERNAME -mode automatic -output /output -ffmpeg-record
+```
 
 <br />
 
@@ -40,7 +52,9 @@
 
    ![image](https://github.com/user-attachments/assets/3e61e39d-81d9-4c93-ae26-c6bccf6a509c)
 
-5) You should now have the parameter values needed to configure the telegram.json file.
+5) You should now have the parameter values needed to configure the telegram.json file (`api_id`, `api_hash`, and `chat_id`). `chat_id` is required — use a numeric chat ID or `"me"` for Saved Messages.
+
+Docker cannot complete Telethon's first-run login (it needs a TTY). Authenticate once on a machine with a terminal, then mount the `*.session` file into the container or set `TELEGRAM_SESSION_PATH` to a writable volume. Do not share one session file across concurrent recorder processes.
 
    ![image](https://github.com/user-attachments/assets/b0a7fe9a-cb9b-413f-a5bf-2434146c63b3)
 

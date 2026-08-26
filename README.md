@@ -92,13 +92,39 @@ uv run python src/main.py -h
 <details>
 <summary>Docker 🐳</summary>
 
+One-shot (records only if the user is live right now):
+
 ```bash
 sudo docker run \
   -v ./output:/output \
+  -v ./cookies.json:/app/cookies.json:ro \
   michele0303/tiktok-live-recorder:latest \
   -output /output \
   -user <username>
 ```
+
+Long-running watch (use this with `restart: unless-stopped`):
+
+```bash
+sudo docker run \
+  -v ./output:/output \
+  -v ./cookies.json:/app/cookies.json:ro \
+  michele0303/tiktok-live-recorder:latest \
+  -output /output \
+  -user <username> \
+  -mode automatic \
+  -automatic_interval 5
+```
+
+See `docker-compose.example.yml` for a compose service. Manual mode exits when
+the user is offline — a restart policy will loop. Automatic mode waits and
+retries. The example uses `user: 1000:1000` and `stop_grace_period: 2m` so
+compose stop can finish the current file.
+
+Optional: `COOKIES_PATH` / `TELEGRAM_CONFIG_PATH` if the files are not at
+`/app/cookies.json` and `/app/telegram.json`. For `-telegram` in Docker,
+complete Telethon login once on a TTY and mount the `*.session` file (or set
+`TELEGRAM_SESSION_PATH`).
 
 </details>
 
@@ -118,15 +144,17 @@ uv run python src/main.py [options]
 | `-mode <MODE>` | Recording mode: `manual`, `automatic`, `followers`. |
 | `-automatic_interval <MIN>` | Polling interval in minutes (automatic mode only). |
 | `-output <DIRECTORY>` | Directory where recordings will be saved. |
-| `-duration <SECONDS>` | Stop recording after this many seconds. |
+| `-duration <SECONDS>` | Stop recording after this many seconds (1 or more). |
 | `-proxy <URL>` | HTTP proxy to bypass regional restrictions. |
-| `-bitrate <BITRATE>` | Output bitrate for post-processing (e.g. `1M`, `1000k`). |
+| `-bitrate <BITRATE>` | Output video bitrate (e.g. `1M`, `1000k`). Used by convert and `-ffmpeg-record`. |
+| `-ffmpeg-path <PATH>` | Custom ffmpeg binary. Default: `ffmpeg`. |
+| `-ffmpeg-record` | Record through ffmpeg (transcode to 1080p) instead of dumping FLV bytes. Helps when group lives or a poor uplink change resolution. Uses more CPU. |
 | `-telegram` | Upload the recording to Telegram when done. Requires `telegram.json`. |
 | `-no-update-check` | Skip the automatic update check on startup. |
 
 ### Recording Modes
 
-- **`manual`** *(default)*: Records immediately if the user is currently live.
+- **`manual`** *(default)*: Records immediately if the user is currently live. Exits if they are not — do not pair this with `restart: unless-stopped`.
 - **`automatic`**: Polls at regular intervals and records whenever the user goes live.
 - **`followers`**: Automatically records live streams from all followed users.
 
